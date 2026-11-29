@@ -11,9 +11,11 @@ import { blankPiece, blankProgram, normaliseDoc, seedFromDefault, currentProgram
 import { buildSession, todayStr, dueLabel, lastPlayedById, playedIdsOn, formatDayLabel } from './session.js';
 import { pieceLabel, tagColor, parseDayPattern } from './generate.js';
 import { generateOptimizedRoutine } from './optimize.js';
-import { createLocalAdapter, DEMO_KEY } from './adapters/local.js';
+import { createLocalAdapter, DEMO_KEY, LOCAL_STORAGE_KEY } from './adapters/local.js';
 import { createDriveAdapter, getDriveToken, clearDriveToken } from './adapters/drive.js';
 import { tagChartHTML, tagChartLegendHTML } from './chart.js';
+import { t, getLang, setLang, getTheme, setTheme, applyTheme, applyStaticI18n } from './prefs.js';
+import { lucideIcon } from './icons.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -25,10 +27,22 @@ export const DEMO = window.PRACTIAE_DEMO === true
   || new URLSearchParams(location.search).get('demo') === '1';
 
 let doc = null;
-// The welcome page links here with ?drive=1 ("Connect Google Drive"):
-// start straight in Drive mode (sign-in) instead of local.
-const wantDrive = new URLSearchParams(location.search).get('drive') === '1';
-let mode = DEMO ? 'local' : (wantDrive ? 'drive' : (localStorage.getItem('practiae:mode') || 'local'));
+// The welcome page links here with ?drive=1 ("Connect Google Drive") or
+// ?mode=local ("Keep it in this browser"): the mode is chosen on the
+// hero page, not in the dashboard header. A ?mode= param beats the
+// stored mode; otherwise the stored mode wins.
+const params = new URLSearchParams(location.search);
+const wantDrive = params.get('drive') === '1';
+const modeParam = params.get('mode');
+let storedMode = null; try { storedMode = localStorage.getItem('practiae:mode'); } catch {}
+let mode = DEMO ? 'local'
+  : (modeParam === 'drive' || wantDrive) ? 'drive'
+  : modeParam === 'local' ? 'local' : (storedMode || 'local');
+// Hero "Open in local mode" while Drive was the stored mode: load the
+// Drive doc first, then switch to local (saving the doc there) — like the
+// old header Local button did — instead of showing a stale local copy.
+const heroLocalSwitch = !DEMO && modeParam === 'local' && storedMode === 'drive';
+if (heroLocalSwitch) mode = 'drive';
 let adapter = DEMO ? createLocalAdapter(DEMO_KEY) : createLocalAdapter();
 let clientId = resolveClientId();
 let saveState = { state: 'saved', detail: '' };
@@ -49,16 +63,16 @@ let groupDraft = { kind: null, selected: new Set() };
 function setStatus(state, detail = '') {
   saveState = { state, detail };
   const el = $('#save-status');
-  if (el) { el.textContent = state === 'saving' ? 'Saving…' : state === 'error' ? `Save failed: ${detail}` : detail || 'Saved'; el.dataset.state = state; }
+  if (el) { el.textContent = state === 'saving' ? t('statusSaving') : state === 'error' ? t('saveFailed', { detail }) : detail || t('statusSaved'); el.dataset.state = state; }
   const badge = $('#mode-badge');
-  if (badge) badge.textContent = DEMO ? 'Demo · local only, no sign-in' : mode === 'drive' ? `Google Drive · ${driveFolderName()}/` : 'Local · this browser';
+  if (badge) badge.textContent = DEMO ? t('badgeDemo') : mode === 'drive' ? t('badgeDrive', { folder: driveFolderName() }) : t('badgeLocal');
 }
 
 function persist() {
   if (!doc) return;
   setStatus('saving');
   Promise.resolve(adapter.save(doc)).then(() => {
-    if (adapter.kind === 'local') setStatus('saved', 'Saved locally');
+    if (adapter.kind === 'local') setStatus('saved', t('statusSavedLocally'));
   }).catch((e) => setStatus('error', String(e.message || e)));
 }
 function mutate(fn) { fn(); renumber(currentProgram(doc)); persist(); render(); }
@@ -78,7 +92,7 @@ function renderPrograms() {
   $('#program-list').innerHTML = doc.programs.map((p) => `
     <li><button class="program-item ${p.id === prog()?.id ? 'active' : ''}" data-action="switch-program" data-id="${esc(p.id)}">
       <span class="program-name">${esc(p.name)}</span>
-      <span class="program-meta">${p.pieces.length} pieces · ${p.num_days} days</span>
+      <span class="program-meta">${t('programMeta', { n: p.pieces.length, d: p.num_days })}</span>
     </button></li>`).join('');
 }
 
@@ -86,17 +100,17 @@ function renderPrograms() {
 // + the due status from the play log. The frequency slider is the
 // frequency-mode equivalent (see pieceRow / pieceCard).
 function gapCell(x, lastById) {
-  const every = x.gap === 0 ? 'every day' : `every ${x.gap + 1} days`;
+  const every = x.gap === 0 ? t('gapEveryDay') : t('gapEveryNDays', { n: x.gap + 1 });
   const due = dueLabel(x, lastById.get(x.id), todayStr());
-  return `<span class="gap-wrap"><input type="number" min="0" max="30" step="1" value="${x.gap}" data-piece-gap="${esc(x.id)}" aria-label="Gap in days">
+  return `<span class="gap-wrap"><input type="number" min="0" max="30" step="1" value="${x.gap}" data-piece-gap="${esc(x.id)}" aria-label="${esc(t('gapAria'))}">
     <span class="gap-val">${every} · ${esc(due)}</span></span>`;
 }
 
 function pieceRow(x, prog, lastById) {
-  const daysLabel = x.custom_days?.length ? `Days ${x.custom_days.map((d) => d + 1).join(', ')}` : 'Any day';
+  const daysLabel = x.custom_days?.length ? t('daysFixed', { list: x.custom_days.map((d) => d + 1).join(', ') }) : t('daysAny');
   const tags = (x.tags || []).map((t) => `<span class="tag" style="--tag-color:${esc(tagColor(t))}">${esc(t)}</span>`).join(' ');
   const freqCell = prog.mode === 'gap' ? gapCell(x, lastById)
-    : `<span class="perc-wrap"><input type="range" min="0" max="100" step="1" value="${x.perc}" data-piece-slider="${esc(x.id)}" aria-label="Frequency in days">
+    : `<span class="perc-wrap"><input type="range" min="0" max="100" step="1" value="${x.perc}" data-piece-slider="${esc(x.id)}" aria-label="${esc(t('freqAria'))}">
         <span class="perc-val">${freqLabel(x.perc, prog.num_days)}</span></span>`;
   // Fixed days are ignored in gap mode (a gap schedule has no fixed
   // program days), so the Days button is hidden there.
@@ -104,14 +118,14 @@ function pieceRow(x, prog, lastById) {
     : `<td><button class="btn small" data-action="edit-days" data-id="${esc(x.id)}">${esc(daysLabel)}</button></td>`;
   return `<tr data-piece-id="${esc(x.id)}">
     <td class="rank">${x.rank + 1}</td>
-    <td class="editable" data-action="edit-text" data-field="title" data-id="${esc(x.id)}" title="Double-click to edit">${esc(x.title) || '<span class="muted">Untitled</span>'}</td>
-    <td class="editable" data-action="edit-text" data-field="composer" data-id="${esc(x.id)}" title="Double-click to edit">${esc(x.composer)}</td>
+    <td class="editable" data-action="edit-text" data-field="title" data-id="${esc(x.id)}" title="${esc(t('editTitle'))}">${esc(x.title) || `<span class="muted">${esc(t('untitled'))}</span>`}</td>
+    <td class="editable" data-action="edit-text" data-field="composer" data-id="${esc(x.id)}" title="${esc(t('editTitle'))}">${esc(x.composer)}</td>
     <td>${freqCell}</td>
-    <td class="editable" data-action="edit-tags" data-id="${esc(x.id)}" title="Double-click to edit tags">${tags || '<span class="muted">—</span>'}</td>
-    <td class="editable" data-action="edit-text" data-field="duration_min" data-id="${esc(x.id)}" title="Double-click to edit">${formatDuration(x.duration_min)}</td>
+    <td class="editable" data-action="edit-tags" data-id="${esc(x.id)}" title="${esc(t('editTagsTitle'))}">${tags || '<span class="muted">—</span>'}</td>
+    <td class="editable" data-action="edit-text" data-field="duration_min" data-id="${esc(x.id)}" title="${esc(t('editTitle'))}">${formatDuration(x.duration_min)}</td>
     ${daysCell}
-    <td><button class="btn small" data-action="edit-notes" data-id="${esc(x.id)}">${x.notes ? 'Notes…' : 'Add note'}</button></td>
-    <td><button class="btn small danger" data-action="delete-piece" data-id="${esc(x.id)}" aria-label="Delete piece">Delete</button></td>
+    <td><button class="btn small" data-action="edit-notes" data-id="${esc(x.id)}">${x.notes ? esc(t('notesBtn')) : esc(t('addNoteBtn'))}</button></td>
+    <td><button class="btn small danger" data-action="delete-piece" data-id="${esc(x.id)}" aria-label="${esc(t('deletePieceAria'))}">${esc(t('deleteBtn'))}</button></td>
   </tr>`;
 }
 
@@ -120,29 +134,29 @@ function pieceRow(x, prog, lastById) {
 // and these cards are shown instead: big title, full-width slider,
 // tap-to-edit (no double-click on touch), actions in one thumb row.
 function pieceCard(x, prog, lastById) {
-  const daysLabel = x.custom_days?.length ? `Days ${x.custom_days.map((d) => d + 1).join(', ')}` : 'Any day';
+  const daysLabel = x.custom_days?.length ? t('daysFixed', { list: x.custom_days.map((d) => d + 1).join(', ') }) : t('daysAny');
   const tags = (x.tags || []).map((t) => `<span class="tag" style="--tag-color:${esc(tagColor(t))}">${esc(t)}</span>`).join(' ');
   const freqBlock = prog.mode === 'gap'
     ? `<div class="card-freq">${gapCell(x, lastById)}</div>`
-    : `<label class="card-freq"><span class="perc-wrap"><input type="range" min="0" max="100" step="1" value="${x.perc}" data-piece-slider="${esc(x.id)}" aria-label="Frequency in days">
-      <span class="perc-val">${freqDays(x.perc, prog.num_days)} / ${prog.num_days}</span></span><span class="card-freq-hint">days</span></label>`;
+    : `<label class="card-freq"><span class="perc-wrap"><input type="range" min="0" max="100" step="1" value="${x.perc}" data-piece-slider="${esc(x.id)}" aria-label="${esc(t('freqAria'))}">
+      <span class="perc-val">${freqDays(x.perc, prog.num_days)} / ${prog.num_days}</span></span><span class="card-freq-hint">${esc(t('daysHint'))}</span></label>`;
   const daysBtn = prog.mode === 'gap' ? ''
     : `<button class="btn" data-action="edit-days" data-id="${esc(x.id)}">${esc(daysLabel)}</button>`;
   return `<article class="piece-card" data-piece-id="${esc(x.id)}">
     <div class="card-head">
       <div class="card-titles">
-        <div class="card-title editable" data-action="edit-text" data-field="title" data-id="${esc(x.id)}">${esc(x.title) || '<span class="muted">Untitled</span>'}</div>
-        <div class="card-composer editable" data-action="edit-text" data-field="composer" data-id="${esc(x.id)}">${esc(x.composer) || '<span class="muted">No composer</span>'}</div>
+        <div class="card-title editable" data-action="edit-text" data-field="title" data-id="${esc(x.id)}">${esc(x.title) || `<span class="muted">${esc(t('untitled'))}</span>`}</div>
+        <div class="card-composer editable" data-action="edit-text" data-field="composer" data-id="${esc(x.id)}">${esc(x.composer) || `<span class="muted">${esc(t('noComposer'))}</span>`}</div>
       </div>
       <span class="card-rank">#${x.rank + 1}</span>
     </div>
     ${freqBlock}
-    ${`<div class="card-tags editable" data-action="edit-tags" data-id="${esc(x.id)}">${tags || '<span class="muted">Add tags</span>'}</div>`}
-    <div class="card-meta"><button class="btn small" data-action="edit-text" data-field="duration_min" data-id="${esc(x.id)}">${formatDuration(x.duration_min) || 'Add duration'}</button></div>
+    ${`<div class="card-tags editable" data-action="edit-tags" data-id="${esc(x.id)}">${tags || `<span class="muted">${esc(t('addTags'))}</span>`}</div>`}
+    <div class="card-meta"><button class="btn small" data-action="edit-text" data-field="duration_min" data-id="${esc(x.id)}">${formatDuration(x.duration_min) || esc(t('addDuration'))}</button></div>
     <div class="card-actions">
       ${daysBtn}
-      <button class="btn" data-action="edit-notes" data-id="${esc(x.id)}">${x.notes ? 'Notes…' : 'Add note'}</button>
-      <button class="btn danger" data-action="delete-piece" data-id="${esc(x.id)}" aria-label="Delete piece">Delete</button>
+      <button class="btn" data-action="edit-notes" data-id="${esc(x.id)}">${x.notes ? esc(t('notesBtn')) : esc(t('addNoteBtn'))}</button>
+      <button class="btn danger" data-action="delete-piece" data-id="${esc(x.id)}" aria-label="${esc(t('deletePieceAria'))}">${esc(t('deleteBtn'))}</button>
     </div>
   </article>`;
 }
@@ -157,17 +171,17 @@ function renderPieces() {
   if (searchQuery) pieces = pieces.filter((x) =>
     `${x.title} ${x.composer} ${(x.tags || []).join(' ')}`.toLowerCase().includes(searchQuery));
   $('#pieces-body').innerHTML = pieces.map((x) => pieceRow(x, p, lastById)).join('') ||
-    `<tr><td colspan="9" class="empty">No pieces match. Add one below, or clear the filter.</td></tr>`;
+    `<tr><td colspan="9" class="empty">${esc(t('noPiecesMatch'))}</td></tr>`;
   $('#pieces-cards').innerHTML = pieces.map((x) => pieceCard(x, p, lastById)).join('') ||
-    `<p class="empty">No pieces match. Add one below, or clear the filter.</p>`;
-  const perDay = p.mode === 'gap' ? `${p.pieces.length} pieces · ${p.session_minutes} min / session`
-    : `≈ ${piecesPerDay(p).toFixed(2)} pieces / day`;
+    `<p class="empty">${esc(t('noPiecesMatch'))}</p>`;
+  const perDay = p.mode === 'gap' ? t('sessionSummary', { n: p.pieces.length, m: p.session_minutes })
+    : t('perDayApprox', { x: piecesPerDay(p).toFixed(2) });
   $('#pieces-per-day').textContent = perDay;
-  const mobileSummary = p.mode === 'gap' ? `${p.pieces.length} pieces · ${p.session_minutes} min / session`
-    : `${p.pieces.length} pieces · ≈ ${piecesPerDay(p).toFixed(0)}/day`;
+  const mobileSummary = p.mode === 'gap' ? t('sessionSummary', { n: p.pieces.length, m: p.session_minutes })
+    : t('mobileSummary', { n: p.pieces.length, x: piecesPerDay(p).toFixed(0) });
   $('#mobile-pieces-per-day').textContent = pieces.length === p.pieces.length ? mobileSummary
-    : `${pieces.length} of ${p.pieces.length} pieces`;
-  $('#pieces-count').textContent = pieces.length === p.pieces.length ? '' : `${pieces.length} of ${p.pieces.length} pieces shown`;
+    : t('piecesOf', { a: pieces.length, b: p.pieces.length });
+  $('#pieces-count').textContent = pieces.length === p.pieces.length ? '' : t('piecesShown', { a: pieces.length, b: p.pieces.length });
   $('#program-title').textContent = p.name;
   $('#num-days').value = p.num_days;
   $('#balance-by').value = p.balance_by || 'pieces';
@@ -189,12 +203,10 @@ function syncModeUI(p) {
   $('#session-minutes-wrap').hidden = !isGap;
   $('#schedule-mode').value = p.mode;
   $('#session-minutes').value = p.session_minutes;
-  $('#freq-header').textContent = isGap ? 'Gap' : 'Frequency';
-  $('#pieces-hint').textContent = isGap
-    ? 'Set the gap for each piece: 0 = every day, 1 = every other day. Generate builds today\'s session from the gaps and the play history, within the session cap.'
-    : 'Double-click a cell — or tap it on a phone — to edit it (Enter saves, Esc cancels). Drag the frequency slider to set how often a piece appears: 100% = every day, 50% = every other day.';
+  $('#freq-header').textContent = isGap ? t('gapHeader') : t('freqHeader');
+  $('#pieces-hint').textContent = isGap ? t('hintGap') : t('hintFrequency');
   $$('[data-action="generate"]').forEach((b) => {
-    b.textContent = isGap ? "Generate today's session" : 'Generate routine';
+    b.textContent = isGap ? t('generateSession') : t('generateRoutine');
   });
 }
 
@@ -230,11 +242,11 @@ function renderRoutine() {
   const mob = $('#routine-mobile');
   if (!p?.pinned_routine) {
     box.innerHTML = p?.mode === 'gap'
-      ? `<p class="muted">No session generated yet for this program. Set the gaps, then Generate today's session.</p>`
-      : `<p class="muted">No routine generated yet for this program. Set frequencies, then Generate.</p>`;
+      ? `<p class="muted">${esc(t('noSessionGap'))}</p>`
+      : `<p class="muted">${esc(t('noRoutineFreq'))}</p>`;
     mob.innerHTML = p?.mode === 'gap'
-      ? `<p class="muted">No session generated yet. Set the gaps, then tap Generate below.</p>`
-      : `<p class="muted">No routine generated yet. Set frequencies, then tap Generate below.</p>`;
+      ? `<p class="muted">${esc(t('noSessionGapMobile'))}</p>`
+      : `<p class="muted">${esc(t('noRoutineFreqMobile'))}</p>`;
     $('#tag-chart').innerHTML = '';
     return;
   }
@@ -257,29 +269,29 @@ function renderRoutine() {
   // Gap mode: a session generated on another day is stale — the user
   // practices today, so the session should be today's.
   const staleNote = isGap && r.date && r.date !== today
-    ? `<p class="muted">This session was generated for ${esc(formatDayLabel(r.date))}. Generate a new session for today.</p>` : '';
+    ? `<p class="muted">${esc(t('staleSession', { date: formatDayLabel(r.date) }))}</p>` : '';
   const warningsHtml = isGap && r.warnings?.length
     ? r.warnings.map((w) => `<p class="muted">${esc(w)}</p>`).join('') : '';
   const minutes = isGap && r.totalMinutes != null ? ` · ${r.totalMinutes} min` : '';
   mob.innerHTML = `${staleNote}<div class="day-nav">
-      <button class="btn" data-action="routine-day" data-day="${day - 1}" ${day === 0 ? 'disabled' : ''} aria-label="Previous day">←</button>
+      <button class="btn" data-action="routine-day" data-day="${day - 1}" ${day === 0 ? 'disabled' : ''} aria-label="${esc(t('prevDayAria'))}">←</button>
       <div class="day-chips">${r.columns.map((c, i) => `<button class="day-chip ${i === day ? 'active' : ''}" data-action="routine-day" data-day="${i}">${esc(c)}</button>`).join('')}</div>
-      <button class="btn" data-action="routine-day" data-day="${day + 1}" ${day === r.columns.length - 1 ? 'disabled' : ''} aria-label="Next day">→</button>
+      <button class="btn" data-action="routine-day" data-day="${day + 1}" ${day === r.columns.length - 1 ? 'disabled' : ''} aria-label="${esc(t('nextDayAria'))}">→</button>
     </div>
-    <p class="muted">${items.length} piece${items.length === 1 ? '' : 's'} · ${esc(r.columns[day])}${minutes}</p>
+    <p class="muted">${esc(items.length === 1 ? t('daySummaryOne', { day: r.columns[day], minutes }) : t('daySummaryN', { n: items.length, day: r.columns[day], minutes }))}</p>
     ${warningsHtml}
     <ol class="day-list">${items.map((item) => {
       const done = isDone(item);
       return `<li class="${done ? 'done' : ''}" data-action="routine-day-item" data-day="${day}" data-piece="${esc(item.label)}" data-piece-id="${esc(item.id || '')}"><span class="day-tick" aria-hidden="true">${done ? '✓' : ''}</span><span class="day-label">${esc(item.label)}</span></li>`;
     }).join('')}</ol>
-    ${doneCount > 0 ? `<button class="btn small" data-action="routine-clear-done" data-day="${day}">Untick all</button>` : ''}
-    <p class="muted small">Tap an item to mark it done; tap again to undo.</p>`;
+    ${doneCount > 0 ? `<button class="btn small" data-action="routine-clear-done" data-day="${day}">${esc(t('untickAll'))}</button>` : ''}
+    <p class="muted small">${esc(t('tapToMarkDone'))}</p>`;
   const maxRows = r.data.length;
   // data-piece on each non-empty cell powers the hover/click highlighting
   // below (same attribute the Flask app used).
   const footer = isGap
-    ? `<p class="muted">${maxRows} piece${maxRows === 1 ? '' : 's'} · ${r.totalMinutes ?? 0} min · ${esc(r.columns[0] || '')}</p>${warningsHtml}`
-    : `<p class="muted">${maxRows} rows · pinned ${p.is_routine_pinned ? 'yes' : 'no'} · hover a piece to see it across all days (click to pin)</p>`;
+    ? `<p class="muted">${esc(maxRows === 1 ? t('routineFooterGapOne', { m: r.totalMinutes ?? 0, day: r.columns[0] || '' }) : t('routineFooterGapN', { n: maxRows, m: r.totalMinutes ?? 0, day: r.columns[0] || '' }))}</p>${warningsHtml}`
+    : `<p class="muted">${esc(t('routineFooterFreq', { n: maxRows, pinned: p.is_routine_pinned ? t('yes') : t('no') }))}</p>`;
   box.innerHTML = `${staleNote}<table class="routine-table"><thead><tr><th></th>${r.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
     <tbody>${r.data.map((row, i) => `<tr><th>${esc(r.indices[i] || '')}</th>${row.map((cell) => cell ? `<td data-piece="${esc(cell)}" data-action="routine-cell">${esc(cell)}</td>` : '<td></td>').join('')}</tr>`).join('')}</tbody></table>
     ${footer}`;
@@ -291,8 +303,8 @@ function renderRoutine() {
       const labels = r.data.map((row) => row[d]).filter(Boolean);
       return { pieces: labels.length, minutes: labels.reduce((s, l) => s + (durByLabel.get(l) || 0), 0) };
     });
-    $('#tag-chart').innerHTML = `<h3>Tag distribution</h3>
-      <label class="chart-mode"><span>Pieces</span><input type="checkbox" id="tag-dist-mode" ${chartMode === 'duration' ? 'checked' : ''} aria-label="Show durations instead of piece counts"><span>Duration</span></label>
+    $('#tag-chart').innerHTML = `<h3>${esc(t('tagDistribution'))}</h3>
+      <label class="chart-mode"><span>${esc(t('chartPieces'))}</span><input type="checkbox" id="tag-dist-mode" ${chartMode === 'duration' ? 'checked' : ''} aria-label="${esc(t('chartDurationsAria'))}"><span>${esc(t('chartDuration'))}</span></label>
       ${tagChartHTML({ tagDistribution: td, columns: r.columns, mode: chartMode, dayTotals })}
       ${tagChartLegendHTML(td)}`;
   } else { $('#tag-chart').innerHTML = ''; }
@@ -354,27 +366,26 @@ function renderGroups() {
   if (!p) return;
   const renderList = (key, title) => {
     const groups = p[key];
-    return `<section><h3>${title}</h3>
+    return `<section><h3>${esc(title)}</h3>
       ${groups.length ? `<ul>${groups.map((g, i) => `<li>${g.map((id) => { const pc = p.pieces.find((x) => x.id === id); return esc(pc ? pieceLabel(pc) : id); }).join(' + ')}
-        <button class="btn small danger" data-action="delete-group" data-kind="${key}" data-index="${i}">Delete</button></li>`).join('')}</ul>`
-      : `<p class="muted">None yet.</p>`}
-      <button class="btn small" data-action="start-group" data-kind="${key}">Add ${title.toLowerCase()}</button></section>`;
+        <button class="btn small danger" data-action="delete-group" data-kind="${key}" data-index="${i}">${esc(t('deleteBtn'))}</button></li>`).join('')}</ul>`
+      : `<p class="muted">${esc(t('groupsNone'))}</p>`}
+      <button class="btn small" data-action="start-group" data-kind="${key}">${esc(key === 'exclusion_groups' ? t('addExclusion') : t('addInclusion'))}</button></section>`;
   };
-  $('#groups-box').innerHTML = renderList('exclusion_groups', 'Exclusion groups') + renderList('inclusion_groups', 'Inclusion groups');
+  $('#groups-box').innerHTML = renderList('exclusion_groups', t('groupsExclusion')) + renderList('inclusion_groups', t('groupsInclusion'));
   if (groupDraft.kind) {
     const box = $('#group-draft');
     box.hidden = false;
-    box.innerHTML = `<h3>New ${groupDraft.kind === 'exclusion_groups' ? 'exclusion' : 'inclusion'} group — tick at least 2 pieces, then Save</h3>
+    box.innerHTML = `<h3>${esc(groupDraft.kind === 'exclusion_groups' ? t('newExclusionGroup') : t('newInclusionGroup'))}</h3>
       ${p.pieces.map((pc) => `<label class="draft-piece"><input type="checkbox" data-draft-piece="${esc(pc.id)}" ${groupDraft.selected.has(pc.id) ? 'checked' : ''}> ${esc(pieceLabel(pc))}</label>`).join('')}
-      <div class="row"><button class="btn primary" data-action="save-group">Save group</button>
-      <button class="btn" data-action="cancel-group">Cancel</button></div>`;
+      <div class="row"><button class="btn primary" data-action="save-group">${esc(t('saveGroup'))}</button>
+      <button class="btn" data-action="cancel-group">${esc(t('cancelBtn'))}</button></div>`;
   } else { $('#group-draft').hidden = true; $('#group-draft').innerHTML = ''; }
 }
 
 function render() {
   if (!doc) return;
   renderPrograms(); renderPieces(); renderRoutine(); renderGroups();
-  $$('#mode-local, #mode-drive').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
 }
 
 // ---------- inline editing (Enter saves, blur/Esc cancels) ----------
@@ -428,7 +439,7 @@ function openTagsDialog(id) {
   const dlg = $('#tags-dialog');
   dlg.dataset.pieceId = id;
   const piece = prog().pieces.find((x) => x.id === id);
-  $('#tags-dialog-title').textContent = `Tags for ${piece?.title || 'piece'}`;
+  $('#tags-dialog-title').textContent = t('tagsFor', { title: piece?.title || t('pieceWord') });
   $('#tags-search').value = '';
   renderTagsDialog();
   dlg.showModal();
@@ -441,17 +452,17 @@ function renderTagsDialog() {
   const q = ($('#tags-search').value || '').trim();
   const qLower = q.toLowerCase();
   // Current tags as chips; × removes the tag from this piece only.
-  $('#tags-chips').innerHTML = (piece.tags || []).map((t) =>
-    `<span class="tag" style="--tag-color:${esc(tagColor(t))}">${esc(t)} <button class="tag-remove" data-tag-remove="${esc(t)}" aria-label="Remove ${esc(t)}">×</button></span>`).join('')
-    || '<span class="muted small">No tags yet.</span>';
+  $('#tags-chips').innerHTML = (piece.tags || []).map((tag) =>
+    `<span class="tag" style="--tag-color:${esc(tagColor(tag))}">${esc(tag)} <button class="tag-remove" data-tag-remove="${esc(tag)}" aria-label="${esc(t('removeTagAria', { tag }))}">×</button></span>`).join('')
+    || `<span class="muted small">${esc(t('noTagsYet'))}</span>`;
   // All program tags, filtered by the search; ticked when on this piece.
   const allTags = [...new Set(p.pieces.flatMap((x) => x.tags || []))].sort();
   const shown = allTags.filter((t) => !qLower || t.toLowerCase().includes(qLower));
   const createRow = q && !allTags.some((t) => t.toLowerCase() === qLower)
-    ? `<button class="tag-option tag-create" data-tag-create="${esc(q)}">Create “${esc(q)}”</button>` : '';
+    ? `<button class="tag-option tag-create" data-tag-create="${esc(q)}">${esc(t('createTag', { name: q }))}</button>` : '';
   $('#tags-options').innerHTML = shown.map((t) =>
     `<button class="tag-option${(piece.tags || []).includes(t) ? ' selected' : ''}" data-tag-toggle="${esc(t)}"><span class="tag-tick" aria-hidden="true">${(piece.tags || []).includes(t) ? '✓' : ''}</span><span class="tag" style="--tag-color:${esc(tagColor(t))}">${esc(t)}</span></button>`).join('')
-    + createRow || '<span class="muted small">No matching tag.</span>';
+    + createRow || `<span class="muted small">${esc(t('noMatchingTag'))}</span>`;
 }
 
 function createTagInDialog(name) {
@@ -467,9 +478,9 @@ function createTagInDialog(name) {
 function openDaysDialog(id) {
   const p = prog(); const piece = p.pieces.find((x) => x.id === id);
   const dlg = $('#days-dialog');
-  $('#days-dialog-title').textContent = `Days for ${piece.title || 'piece'} (1–${p.num_days})`;
+  $('#days-dialog-title').textContent = t('daysFor', { title: piece.title || t('pieceWord'), n: p.num_days });
   $('#days-grid').innerHTML = Array.from({ length: p.num_days }, (_, d) =>
-    `<label><input type="checkbox" value="${d}" ${(piece.custom_days || []).includes(d) ? 'checked' : ''}> ${esc(p.day_names[d] || `Day ${d + 1}`)}</label>`).join('');
+    `<label><input type="checkbox" value="${d}" ${(piece.custom_days || []).includes(d) ? 'checked' : ''}> ${esc(p.day_names[d] || t('dayFallback', { n: d + 1 }))}</label>`).join('');
   dlg.dataset.pieceId = id;
   dlg.showModal();
 }
@@ -514,26 +525,50 @@ async function switchMode(next) {
   if (next === mode) return;
   if (next === 'drive') {
     try {
-      setStatus('saving', 'Signing in to Google Drive…');
+      setStatus('saving', t('statusSigningIn'));
       const drive = createDriveAdapter(clientId,
         (ev) => setStatus(ev.state, ev.detail || ''),
-        (remoteDoc) => { doc = normaliseDoc(remoteDoc); render(); setStatus('saved', 'Updated from Drive'); });
+        (remoteDoc) => { doc = normaliseDoc(remoteDoc); render(); setStatus('saved', t('statusUpdatedFromDrive')); });
       const remote = await drive.load();
       if (remote) { doc = normaliseDoc(remote); }
-      else { await drive.flush(doc); setStatus('saved', 'Created practiae.json in Drive'); }
+      else { await drive.flush(doc); setStatus('saved', t('statusCreatedInDrive')); }
       if (adapter.destroy) adapter.destroy();
       adapter = drive; mode = 'drive';
       localStorage.setItem('practiae:mode', 'drive');
-      setStatus('saved', remote ? 'Loaded from Google Drive' : 'Created practiae.json in Drive');
+      setStatus('saved', remote ? t('statusLoadedFromDrive') : t('statusCreatedInDrive'));
     } catch (e) { setStatus('error', String(e.message || e)); return; }
   } else {
     if (adapter.destroy) adapter.destroy();
     adapter = createLocalAdapter(); mode = 'local';
     localStorage.setItem('practiae:mode', 'local');
     await adapter.save(doc);
-    setStatus('saved', 'Saved locally');
+    setStatus('saved', t('statusSavedLocally'));
   }
+  syncModeLabel();
   render();
+}
+
+function syncModeLabel() {
+  const ml = $('#mode-label');
+  if (ml) ml.textContent = DEMO ? t('modeDemoSuffix') : mode;
+}
+
+// Delete my data (Settings danger zone): Drive file (if connected) and
+// the local copy, then back to the welcome page. Two-step confirm —
+// there is no account here, the data is the account.
+async function deleteMyData() {
+  if (!confirm(t('deleteDataConfirm'))) return;
+  try {
+    if (mode === 'drive' && adapter.deleteData) await adapter.deleteData();
+  } catch (e) { setStatus('error', t('deleteFailed', { detail: String(e.message || e) })); return; }
+  if (adapter.destroy) adapter.destroy();
+  clearDriveToken();
+  try {
+    localStorage.removeItem(LOCAL_STORAGE_KEY);
+    localStorage.removeItem(DEMO_KEY);
+    localStorage.removeItem('practiae:mode');
+  } catch {}
+  location.href = 'index.html';
 }
 
 document.addEventListener('click', async (e) => {
@@ -548,19 +583,19 @@ document.addEventListener('click', async (e) => {
     // program would keep filtering with no checkbox to clear it — the
     // list showed 0 pieces and even Add piece stayed invisible.
     case 'switch-program': filterTags = []; mutate(() => { doc.current_program_id = id; doc.programs.forEach((x) => { x.is_current = x.id === id; }); }); break;
-    case 'add-program': { const np = blankProgram({ name: `Program ${doc.programs.length + 1}`, order_index: doc.programs.length });
+    case 'add-program': { const np = blankProgram({ name: t('programN', { n: doc.programs.length + 1 }), order_index: doc.programs.length });
       filterTags = []; mutate(() => { doc.programs.push(np); doc.current_program_id = np.id; }); break; }
-    case 'rename-program': { const name = prompt('Program name', p.name); if (name?.trim()) mutate(() => { p.name = name.trim(); }); break; }
+    case 'rename-program': { const name = prompt(t('programNamePrompt'), p.name); if (name?.trim()) mutate(() => { p.name = name.trim(); }); break; }
     case 'duplicate-program': { const copy = JSON.parse(JSON.stringify(p));
-      copy.id = uid(); copy.name = `${p.name} (copy)`; copy.pieces.forEach((pc) => { pc.id = uid(); });
+      copy.id = uid(); copy.name = t('programCopy', { name: p.name }); copy.pieces.forEach((pc) => { pc.id = uid(); });
       // group ids must follow the new piece ids
       const oldToNew = new Map(p.pieces.map((pc, i) => [pc.id, copy.pieces[i].id]));
       for (const k of ['exclusion_groups', 'inclusion_groups']) copy[k] = p[k].map((g) => g.map((x) => oldToNew.get(x)).filter(Boolean));
       filterTags = []; mutate(() => { doc.programs.push(copy); doc.current_program_id = copy.id; }); break; }
-    case 'delete-program': if (doc.programs.length > 1 && confirm(`Delete program “${p.name}” and its ${p.pieces.length} pieces?`)) {
+    case 'delete-program': if (doc.programs.length > 1 && confirm(t('deleteProgramConfirm', { name: p.name, n: p.pieces.length }))) {
       filterTags = []; mutate(() => { doc.programs = doc.programs.filter((x) => x.id !== p.id); doc.current_program_id = doc.programs[0].id; }); } break;
-    case 'add-piece': mutate(() => { const np = blankPiece({ title: 'New piece', rank: p.pieces.length }); p.pieces.push(np); }); break;
-    case 'delete-piece': if (confirm('Delete this piece?')) mutate(() => {
+    case 'add-piece': mutate(() => { const np = blankPiece({ title: t('newPieceTitle'), rank: p.pieces.length }); p.pieces.push(np); }); break;
+    case 'delete-piece': if (confirm(t('deletePieceConfirm'))) mutate(() => {
       p.pieces = p.pieces.filter((x) => x.id !== id);
       for (const k of ['exclusion_groups', 'inclusion_groups']) p[k] = p[k].map((g) => g.filter((x) => x !== id)).filter((g) => g.length >= 2);
     }); break;
@@ -620,18 +655,17 @@ document.addEventListener('click', async (e) => {
       const lines = [['', ...r.columns].map(cell).join('\t'),
         ...r.data.map((row, i) => [r.indices?.[i] ?? `${i + 1}.`, ...row].map(cell).join('\t'))];
       await navigator.clipboard.writeText(lines.join('\n'));
-      el.textContent = 'Copied'; setTimeout(render, 1200); break; }
+      el.textContent = t('copiedBtn'); setTimeout(render, 1200); break; }
     case 'export-json': download(`${p.name.replace(/\s+/g, '_')}.json`, JSON.stringify(doc, null, 2)); break;
     case 'import-json': $('#import-file').click(); break;
     case 'start-group': groupDraft = { kind: el.dataset.kind, selected: new Set() }; renderGroups(); break;
     case 'cancel-group': groupDraft = { kind: null, selected: new Set() }; renderGroups(); break;
-    case 'save-group': if (groupDraft.selected.size < 2) { alert('Pick at least 2 pieces.'); break; }
+    case 'save-group': if (groupDraft.selected.size < 2) { alert(t('pickTwoPieces')); break; }
       mutate(() => { p[groupDraft.kind].push([...groupDraft.selected]); groupDraft = { kind: null, selected: new Set() }; }); break;
     case 'delete-group': mutate(() => { p[el.dataset.kind].splice(+el.dataset.index, 1); }); break;
-    case 'mode-local': await switchMode('local'); break;
-    case 'mode-drive': await switchMode('drive'); break;
-    case 'sign-out-drive': clearDriveToken(); if (mode === 'drive') await switchMode('local'); setStatus('saved', 'Signed out of Drive'); break;
+    case 'sign-out-drive': clearDriveToken(); if (mode === 'drive') await switchMode('local'); setStatus('saved', t('statusSignedOut')); break;
     case 'open-settings': $('#settings-dialog').showModal(); break;
+    case 'delete-data': await deleteMyData(); break;
     // Dialog Close/Cancel buttons (no inline onclick — those are blocked
     // by the CSP, see the dialogs in app.html).
     case 'close-dialog': el.closest('dialog')?.close(); break;
@@ -657,7 +691,7 @@ document.addEventListener('input', (e) => {
         ? `${freqDays(piece.perc, p.num_days)} / ${p.num_days}`
         : freqLabel(piece.perc, p.num_days);
     });
-    $('#pieces-per-day').textContent = `≈ ${piecesPerDay(p).toFixed(2)} pieces / day`;
+    $('#pieces-per-day').textContent = t('perDayApprox', { x: piecesPerDay(p).toFixed(2) });
     persist();
     return;
   }
@@ -731,7 +765,7 @@ document.addEventListener('change', (e) => {
     const file = e.target.files[0];
     file.text().then((text) => {
       try { doc = normaliseDoc(JSON.parse(text)); filterTags = []; persist(); render(); }
-      catch { alert('That file is not valid Practiae / Flask routine JSON.'); }
+      catch { alert(t('invalidImport')); }
     });
     e.target.value = '';
   }
@@ -748,6 +782,10 @@ $('#notes-save')?.addEventListener('click', () => {
   mutate(() => { const piece = prog().pieces.find((x) => x.id === id); if (piece) piece.notes = $('#notes-text').value; });
   dlg.close();
 });
+// Settings: theme and language apply live (and persist) — no Save step
+// for them; Save only stores the OAuth client id (see the delegation).
+$('#setting-theme')?.addEventListener('change', (e) => { setTheme(e.target.value); });
+$('#setting-language')?.addEventListener('change', (e) => { setLang(e.target.value); render(); });
 // Tags dialog: live-apply toggles (a mutate() re-renders the background
 // list; the dialog rebuilds its own content so it stays open and in sync).
 $('#tags-dialog')?.addEventListener('click', (e) => {
@@ -780,14 +818,24 @@ $('#tags-search')?.addEventListener('keydown', (e) => {
 
 // ---------- boot ----------
 async function boot() {
+  // Preferences first, so the first paint is already in the right
+  // language and theme. setLang also applies the static translations.
+  applyTheme(getTheme());
+  setLang(getLang());
+  // The app's own icons (the settings gear in the sidebar): the welcome
+  // page renders its icons itself, the app renders its own here.
+  document.querySelectorAll('[data-icon]').forEach((el) => {
+    el.innerHTML = lucideIcon(el.dataset.icon, +(el.dataset.size || 22));
+  });
   if (DEMO) document.body.classList.add('demo');
   $('#setting-client-id').value = clientId;
-  $('#mode-label').textContent = DEMO ? 'demo (local only)' : mode;
+  $('#setting-theme').value = getTheme();
+  $('#setting-language').value = getLang();
   try {
     if (mode === 'drive' && !DEMO) {
       adapter = createDriveAdapter(clientId,
         (ev) => setStatus(ev.state, ev.detail || ''),
-        (remoteDoc) => { doc = normaliseDoc(remoteDoc); render(); setStatus('saved', 'Updated from Drive'); });
+        (remoteDoc) => { doc = normaliseDoc(remoteDoc); render(); setStatus('saved', t('statusUpdatedFromDrive')); });
       const remote = await adapter.load();
       doc = remote ? normaliseDoc(remote) : null;
     } else {
@@ -807,7 +855,9 @@ async function boot() {
     } catch { doc = normaliseDoc({ programs: [blankProgram({ name: 'Toutes les pièces' })] }); }
     await adapter.save(doc);
   }
-  setStatus('saved', DEMO ? 'Demo data, saved in this browser only' : mode === 'drive' ? 'Loaded from Google Drive' : 'Saved locally');
+  if (heroLocalSwitch) await switchMode('local');
+  syncModeLabel();
+  setStatus('saved', DEMO ? t('statusDemo') : mode === 'drive' ? t('statusLoadedFromDrive') : t('statusSavedLocally'));
   render();
 }
 boot();

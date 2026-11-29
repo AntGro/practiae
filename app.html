@@ -19,34 +19,30 @@
 <body>
 <header class="topbar">
   <div class="topbar-brand">
-    <img src="logo.svg" width="36" height="36" alt="Practiae logo">
+    <a href="index.html" class="brand-logo" data-i18n-title="backToWelcome" data-i18n-aria-label="backToWelcome"><img src="logo.svg" width="36" height="36" alt="Practiae logo"></a>
     <div>
       <h1>Practiae</h1>
-      <p class="subtitle">Spaced practice routines — front-only, your data in your Drive</p>
+      <p class="subtitle" data-i18n="subtitle">Spaced practice routines — front-only, your data in your Drive</p>
     </div>
   </div>
   <div class="top-actions">
     <span id="mode-badge" class="badge">Local</span>
     <span id="save-status" class="badge" data-state="saved">Saved</span>
-    <button class="btn" id="mode-local" data-mode="local" data-action="mode-local">Local</button>
-    <button class="btn drive-only" id="mode-drive" data-mode="drive" data-action="mode-drive"><img src="icons/brand/googledrive.svg" class="brand-icon" width="16" height="16" alt=""> Google Drive</button>
-    <a class="btn" href="index.html" title="Back to the welcome page">Practiae</a>
-    <button class="btn" data-action="open-settings">Settings</button>
   </div>
 </header>
 
 <main class="layout">
   <aside class="programs">
-    <h2>Programs</h2>
+    <h2 data-i18n="programsTitle">Programs</h2>
     <ul id="program-list"></ul>
-    <button class="btn primary" data-action="add-program">New program</button>
+    <button class="btn primary" data-action="add-program" data-i18n="newProgram">New program</button>
     <div class="program-actions">
-      <button class="btn small" data-action="rename-program">Rename</button>
-      <button class="btn small" data-action="duplicate-program">Duplicate</button>
-      <button class="btn small danger" data-action="delete-program">Delete</button>
+      <button class="btn small" data-action="rename-program" data-i18n="renameProgram">Rename</button>
+      <button class="btn small" data-action="duplicate-program" data-i18n="duplicateProgram">Duplicate</button>
+      <button class="btn small danger" data-action="delete-program" data-i18n="deleteProgram">Delete</button>
     </div>
-    <p class="muted small">Mode: <span id="mode-label">local</span>. Drive stores one file,
-    <code>practiae.json</code>, in a Practiae / PractiaeDev folder — never your whole Drive.</p>
+    <p class="muted small"><span data-i18n="modeLabel">Mode:</span> <span id="mode-label">local</span>. <span data-i18n="modeNote">Drive stores one file, practiae.json, in a Practiae / PractiaeDev folder — never your whole Drive.</span></p>
+    <button class="btn icon-btn settings-gear" data-action="open-settings" data-i18n-aria-label="settingsGearAria" data-i18n-title="settingsGearAria"><span data-icon="settings" data-size="20"></span></button>
   </aside>
 
   <section class="program">
@@ -55,49 +51,49 @@
       <span id="pieces-per-day" class="badge"></span>
     </div>
     <div class="view-toggle" role="tablist" aria-label="View">
-      <button class="view-toggle-btn" role="tab" aria-selected="true" data-action="switch-view" data-view="pieces">Pieces</button>
-      <button class="view-toggle-btn" role="tab" aria-selected="false" data-action="switch-view" data-view="routine">Routine</button>
+      <button class="view-toggle-btn" role="tab" aria-selected="true" data-action="switch-view" data-view="pieces" data-i18n="piecesView">Pieces</button>
+      <button class="view-toggle-btn" role="tab" aria-selected="false" data-action="switch-view" data-view="routine" data-i18n="routineView">Routine</button>
     </div>
     <div id="pieces-view">
     <div class="program-settings row">
-      <label id="num-days-wrap">Days in cycle <input id="num-days" type="number" min="1" max="31" value="8"></label>
-      <label class="grow" id="day-names-wrap">Day names (comma-separated) <input id="day-names" type="text"></label>
-      <label>Schedule by <select id="schedule-mode"><option value="frequency">Frequency</option><option value="gap">Gap</option></select></label>
-      <label id="session-minutes-wrap" hidden>Session (min) <input id="session-minutes" type="number" min="5" max="480" step="5" value="60"></label>
+      <label id="num-days-wrap"><span data-i18n="daysInCycle">Days in cycle</span> <input id="num-days" type="number" min="1" max="31" value="8"></label>
+      <label class="grow" id="day-names-wrap"><span data-i18n="dayNames">Day names (comma-separated)</span> <input id="day-names" type="text"></label>
+      <label><span data-i18n="scheduleBy">Schedule by</span> <select id="schedule-mode"><option value="frequency" data-i18n="freqOption">Frequency</option><option value="gap" data-i18n="gapOption">Gap</option></select></label>
+      <label id="session-minutes-wrap" hidden><span data-i18n="sessionMin">Session (min)</span> <input id="session-minutes" type="number" min="5" max="480" step="5" value="60"></label>
     </div>
 
     <div class="row filters">
-      <input type="search" id="search-pieces" placeholder="Search pieces…" aria-label="Search pieces">
-      <label id="hide-zero-wrap"><input type="checkbox" id="hide-zero"> Hide 0%</label>
+      <input type="search" id="search-pieces" placeholder="Search pieces…" data-i18n-placeholder="searchPlaceholder" aria-label="Search pieces">
+      <label id="hide-zero-wrap"><input type="checkbox" id="hide-zero"> <span data-i18n="hideZero">Hide 0%</span></label>
       <span id="pieces-count" class="muted small"></span>
       <span id="filter-tags" class="filter-tags"></span>
-      <button class="btn small" data-action="add-piece">Add piece</button>
-      <label id="balance-by-wrap">Balance by <select id="balance-by"><option value="pieces">Pieces</option><option value="duration">Duration</option></select></label>
-      <button class="btn primary" data-action="generate">Generate routine</button>
+      <button class="btn small" data-action="add-piece" data-i18n="addPiece">Add piece</button>
+      <label id="balance-by-wrap"><span data-i18n="balanceBy">Balance by</span> <select id="balance-by"><option value="pieces" data-i18n="balancePieces">Pieces</option><option value="duration" data-i18n="balanceDuration">Duration</option></select></label>
+      <button class="btn primary" data-action="generate" data-i18n="generateRoutine">Generate routine</button>
     </div>
 
     <div class="table-scroll"><table class="pieces-table">
-      <thead><tr><th>#</th><th>Title</th><th>Composer / author</th><th id="freq-header">Frequency</th><th>Tags</th><th>Duration</th><th>Days</th><th>Notes</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th data-i18n="thTitle">Title</th><th data-i18n="thComposer">Composer / author</th><th id="freq-header">Frequency</th><th data-i18n="thTags">Tags</th><th data-i18n="thDuration">Duration</th><th data-i18n="thDays">Days</th><th data-i18n="thNotes">Notes</th><th></th></tr></thead>
       <tbody id="pieces-body"></tbody>
     </table></div>
     <div id="pieces-cards" class="pieces-cards"></div>
     <p class="muted small" id="pieces-hint">Double-click a cell — or tap it on a phone — to edit it (Enter saves, Esc cancels). Drag the frequency slider to set how often a piece appears: 100% = every day, 50% = every other day.</p>
 
     <div class="row">
-      <button class="btn" data-action="copy-routine">Copy routine</button>
-      <button class="btn" data-action="unpin">Clear routine</button>
-      <button class="btn" data-action="export-json">Export JSON</button>
-      <button class="btn" data-action="import-json">Import JSON</button>
+      <button class="btn" data-action="copy-routine" data-i18n="copyRoutine">Copy routine</button>
+      <button class="btn" data-action="unpin" data-i18n="clearRoutine">Clear routine</button>
+      <button class="btn" data-action="export-json" data-i18n="exportJson">Export JSON</button>
+      <button class="btn" data-action="import-json" data-i18n="importJson">Import JSON</button>
       <input type="file" id="import-file" accept="application/json,.json" hidden>
     </div>
 
-    <h2>Groups</h2>
-    <p class="muted small">Exclusion: pieces that must never share a day. Inclusion: pieces that must always share the same days. Fixed-day pieces are never moved to satisfy a group.</p>
+    <h2 data-i18n="groupsTitle">Groups</h2>
+    <p class="muted small" data-i18n="groupsHelp">Exclusion: pieces that must never share a day. Inclusion: pieces that must always share the same days. Fixed-day pieces are never moved to satisfy a group.</p>
     <div id="groups-box"></div>
     <div id="group-draft" hidden></div>
     </div>
     <div id="routine-view">
-    <h2 id="generated-routine">Generated routine</h2>
+    <h2 id="generated-routine" data-i18n="generatedRoutine">Generated routine</h2>
     <div id="routine-box" class="table-scroll"></div>
     <div id="routine-mobile" class="routine-mobile"></div>
     <div id="tag-chart"></div>
@@ -105,41 +101,60 @@
   </section>
 </main>
   <div class="mobile-bar"><span id="mobile-pieces-per-day" class="muted small"></span>
-    <button class="btn primary" data-action="generate">Generate routine</button></div>
+    <button class="btn primary" data-action="generate" data-i18n="generateRoutine">Generate routine</button></div>
 
 <dialog id="days-dialog">
-  <h3 id="days-dialog-title">Days</h3>
+  <h3 id="days-dialog-title" data-i18n="daysDialogTitle">Days</h3>
   <div id="days-grid" class="days-grid"></div>
-  <p class="muted small">No day ticked = the piece is placed by frequency, not on fixed days.</p>
-  <div class="row"><button class="btn primary" id="days-save">Save</button>
-  <button class="btn" data-action="close-dialog">Cancel</button></div>
+  <p class="muted small" data-i18n="daysDialogHelp">No day ticked = the piece is placed by frequency, not on fixed days.</p>
+  <div class="row"><button class="btn primary" id="days-save" data-i18n="saveBtn">Save</button>
+  <button class="btn" data-action="close-dialog" data-i18n="cancelBtn">Cancel</button></div>
 </dialog>
 
 <dialog id="notes-dialog">
-  <h3>Notes</h3>
+  <h3 data-i18n="notesDialogTitle">Notes</h3>
   <textarea id="notes-text" rows="6"></textarea>
-  <div class="row"><button class="btn primary" id="notes-save">Save</button>
-  <button class="btn" data-action="close-dialog">Cancel</button></div>
+  <div class="row"><button class="btn primary" id="notes-save" data-i18n="saveBtn">Save</button>
+  <button class="btn" data-action="close-dialog" data-i18n="cancelBtn">Cancel</button></div>
 </dialog>
 
 <dialog id="tags-dialog">
-  <h3 id="tags-dialog-title">Tags</h3>
+  <h3 id="tags-dialog-title" data-i18n="tagsDialogTitle">Tags</h3>
   <div id="tags-chips" class="tags-chips"></div>
-  <input id="tags-search" type="search" placeholder="Search or create a tag" aria-label="Search or create a tag">
+  <input id="tags-search" type="search" placeholder="Search or create a tag" data-i18n-placeholder="tagsSearchPlaceholder" aria-label="Search or create a tag">
   <div id="tags-options" class="tags-options"></div>
-  <div class="row"><button class="btn primary" data-action="close-dialog">Done</button></div>
+  <div class="row"><button class="btn primary" data-action="close-dialog" data-i18n="doneBtn">Done</button></div>
 </dialog>
 
 <dialog id="settings-dialog">
-  <h3>Settings</h3>
-  <label class="drive-only">Google OAuth client id
+  <h3 data-i18n="settingsTitle">Settings</h3>
+  <label class="setting-field"><span data-i18n="themeLabel">Theme</span>
+    <select id="setting-theme">
+      <option value="system" data-i18n="themeSystem">System</option>
+      <option value="light" data-i18n="themeLight">Light</option>
+      <option value="dark" data-i18n="themeDark">Dark</option>
+    </select>
+  </label>
+  <label class="setting-field"><span data-i18n="languageLabel">Language</span>
+    <select id="setting-language">
+      <option value="en">English</option>
+      <option value="fr">Français</option>
+      <option value="es">Español</option>
+    </select>
+  </label>
+  <label class="setting-field drive-only"><span data-i18n="clientIdLabel">Google OAuth client id</span>
     <input id="setting-client-id" type="text" size="60">
   </label>
-  <p class="muted small">Default is DeLaClaw's client. If Google rejects this origin, create a Web OAuth client for Practiae in Google Cloud Console, add this origin as an authorised JavaScript origin, enable the Drive API, and paste its client id here.</p>
+  <p class="muted small" data-i18n="clientIdHelp">Default is DeLaClaw's client. If Google rejects this origin, create a Web OAuth client for Practiae in Google Cloud Console, add this origin as an authorised JavaScript origin, enable the Drive API, and paste its client id here.</p>
   <div class="row">
-    <button class="btn primary" data-action="save-settings">Save</button>
-    <button class="btn drive-only" data-action="sign-out-drive">Sign out of Drive</button>
-    <button class="btn" data-action="close-dialog">Close</button>
+    <button class="btn primary" data-action="save-settings" data-i18n="saveBtn">Save</button>
+    <button class="btn drive-only" data-action="sign-out-drive" data-i18n="signOutDrive">Sign out of Drive</button>
+    <button class="btn" data-action="close-dialog" data-i18n="closeBtn">Close</button>
+  </div>
+  <div class="delete-zone">
+    <h4 data-i18n="deleteDataTitle">Delete my data</h4>
+    <p class="muted small" data-i18n="deleteDataHelp">Deletes all your Practiae data — the practiae.json file in your Drive (if connected) and the copy in this browser — then returns to the welcome page. This cannot be undone.</p>
+    <button class="btn danger" data-action="delete-data" data-i18n="deleteDataBtn">Delete my data</button>
   </div>
 </dialog>
 

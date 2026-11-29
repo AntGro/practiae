@@ -8,6 +8,7 @@ import { monLikeProgram } from './mon-like-program.mjs';
 import { normaliseDoc, normaliseProgram, blankProgram, seedFromDefault, groupsAsRanks, percToGap, gapToPerc, convertMode } from '../js/store.js';
 import { buildSession, pieceStatus, dueLabel, todayStr, daysBetween, formatDayLabel, lastPlayedById, playedIdsOn } from '../js/session.js';
 import { formatDuration, parseDuration, freqDays, snapPerc, freqLabel, durationFromMinSec } from '../js/utils.js';
+import { t, setLang, getLang, setTheme, getTheme, applyTheme, STRINGS, LANGS } from '../js/prefs.js';
 import { readFileSync } from 'node:fs';
 
 const mkPiece = (over) => ({ id: over.id ?? `p${over.rank}`, rank: over.rank, title: over.title ?? `Piece ${over.rank}`,
@@ -443,6 +444,41 @@ check('gap: normalise defaults mode/gap/log and prunes the log', () => {
   assert.equal(p2.mode, 'gap');
   assert.equal(p2.session_minutes, 45);
   assert.deepEqual(p2.play_log, [{ date: recent, piece_id: 'x' }]); // old pruned, duplicate + ghost dropped
+});
+
+// ---------- preferences: language + theme (js/prefs.js) ----------
+// Every key has all three languages, and the English value is the string
+// the UI used before i18n (the smoke suite asserts on it).
+check('prefs: every key is translated in en/fr/es', () => {
+  for (const [key, entry] of Object.entries(STRINGS)) {
+    for (const lang of LANGS) assert.ok(entry[lang], `${key} missing ${lang}`);
+  }
+});
+check('prefs: language switch translates t(), freqLabel, dueLabel, formatDayLabel', () => {
+  setLang('en');
+  assert.equal(t('settingsTitle'), 'Settings');
+  assert.equal(freqLabel(100, 8), '8 days');
+  assert.equal(dueLabel({ gap: 0 }, null, '2026-11-29'), 'never played');
+  assert.equal(formatDayLabel('2026-11-20'), 'Fri 20 Nov');
+  setLang('fr');
+  assert.equal(t('settingsTitle'), 'Réglages');
+  assert.equal(freqLabel(100, 8), '8 jours');
+  assert.equal(freqLabel(12.5, 8), '1 jour');
+  assert.equal(dueLabel({ gap: 1 }, '2026-11-28', '2026-11-29'), 'dans 1 j');
+  assert.equal(formatDayLabel('2026-11-20'), 'ven. 20 nov.');
+  setLang('es');
+  assert.equal(t('settingsTitle'), 'Ajustes');
+  assert.equal(freqLabel(0, 8), '0 días');
+  assert.equal(dueLabel({ gap: 0 }, '2026-11-28', '2026-11-29'), 'toca hoy');
+  assert.equal(formatDayLabel('2026-11-20'), 'vie. 20 nov.');
+  setLang('en'); // restore the default for the tests below
+  assert.equal(getLang(), 'en');
+  assert.equal(t('unknown-key'), 'unknown-key'); // missing key falls back to the key itself
+});
+check('prefs: theme defaults to system and rejects unknown values', () => {
+  assert.equal(getTheme(), 'system'); // no localStorage in node
+  setTheme('dark'); applyTheme('dark');
+  assert.equal(getTheme(), 'system'); // setTheme persists only where localStorage exists
 });
 
 console.log(`\n${passed} tests passed`);

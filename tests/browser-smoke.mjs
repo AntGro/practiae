@@ -28,6 +28,10 @@ try {
     (await welcome.locator('.choice-card[href="demo.html"]').count()) === 1);
   check('welcome: Drive choice links to app.html?drive=1',
     (await welcome.locator('.choice-card[href="app.html?drive=1"]').count()) === 1);
+  check('welcome: local choice links to app.html?mode=local',
+    (await welcome.locator('.choice-card[href="app.html?mode=local"]').count()) === 1);
+  check('welcome: three mode choices (demo, Drive, local)',
+    (await welcome.locator('.choice-card').count()) === 3);
   await welcome.waitForSelector('.welcome-stat-card', { timeout: 10000 });
   check('welcome: 4 live stat cards', (await welcome.locator('.welcome-stat-card').count()) === 4);
   check('welcome: tag chart rendered from the seed program',
@@ -37,6 +41,16 @@ try {
   await welcome.waitForSelector('#pieces-body tr', { timeout: 10000 });
   check('welcome: demo choice opens the demo app',
     (await welcome.locator('#pieces-body tr').count()) === 68);
+
+  // The welcome page's Local card opens the real app in local mode.
+  const localPage = await browser.newPage();
+  await localPage.goto(`${ROOT}app.html?mode=local`, { waitUntil: 'networkidle' });
+  await localPage.waitForSelector('#pieces-body tr', { timeout: 10000 });
+  check('welcome: local choice opens the app in local mode',
+    (await localPage.textContent('#mode-badge'))?.includes('Local'));
+  check('app: no mode-switch buttons in the dashboard header',
+    (await localPage.locator('#mode-local, #mode-drive').count()) === 0);
+  await localPage.close();
 
   const page = await browser.newPage();
   const consoleErrors = [];
@@ -58,7 +72,12 @@ try {
   await page.waitForSelector('#pieces-body tr', { timeout: 10000 });
 
   check('badge says Demo, no sign-in', (await page.textContent('#mode-badge'))?.includes('Demo'));
-  check('no Drive button visible', !(await page.locator('#mode-drive').isVisible()));
+  check('header has no mode-switch buttons (mode is chosen on the welcome page)',
+    (await page.locator('#mode-local, #mode-drive').count()) === 0);
+  check('header logo links back to the welcome page',
+    (await page.locator('.brand-logo[href="index.html"]').count()) === 1);
+  check('settings is a gear button in the sidebar',
+    (await page.locator('.settings-gear[data-action="open-settings"]').count()) === 1);
   check('program "Toutes les pièces" listed', (await page.textContent('#program-list'))?.includes('Toutes les pièces'));
   const rows = await page.locator('#pieces-body tr').count();
   check('68 piece rows', rows === 68, `got ${rows}`);
@@ -271,9 +290,32 @@ try {
   // 4. Dialog Close buttons work (inline onclick was blocked by the CSP).
   await page.click('[data-action="open-settings"]');
   await page.waitForSelector('#settings-dialog[open]');
-  await page.locator('#settings-dialog .row .btn:not(.primary):not(.drive-only)').click();
+  await page.locator('#settings-dialog [data-action="close-dialog"]').click();
   check('settings dialog Close button closes it',
     !(await page.locator('#settings-dialog').evaluate((d) => d.open)));
+  // Settings: theme, language, and the demo's hidden delete zone.
+  await page.click('.settings-gear');
+  await page.waitForSelector('#settings-dialog[open]');
+  await page.locator('#setting-theme').selectOption('dark');
+  await page.waitForTimeout(100);
+  check('settings: Dark theme sets data-theme="dark"',
+    (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
+  await page.locator('#setting-theme').selectOption('system');
+  await page.waitForTimeout(100);
+  check('settings: System theme clears data-theme',
+    (await page.evaluate(() => document.documentElement.dataset.theme)) === undefined);
+  await page.locator('#setting-language').selectOption('fr');
+  await page.waitForTimeout(200);
+  check('settings: French translates the sidebar and Generate',
+    (await page.locator('.programs h2').textContent()) === 'Programmes' &&
+    (await page.locator('.row [data-action="generate"]').textContent()) === 'Générer la routine');
+  await page.locator('#setting-language').selectOption('en');
+  await page.waitForTimeout(200);
+  check('settings: back to English restores the labels',
+    (await page.locator('.programs h2').textContent()) === 'Programs');
+  check('settings: delete zone is hidden in demo mode',
+    !(await page.locator('#settings-dialog .delete-zone').isVisible()));
+  await page.locator('#settings-dialog [data-action="close-dialog"]').click();
   // 5. Export of the default program ("Toutes les pièces") downloads
   //    under an ASCII name — Chrome falls back to "download" for
   //    non-ASCII blob filenames.
@@ -450,6 +492,22 @@ try {
     (await mob.locator('.day-list li').count()) === 67 &&
     (await mob.locator('.day-list li .day-label', { hasText: firstTitle }).count()) === 0);
   check('mobile: no page errors', mobErrors.length === 0, mobErrors.join(' | '));
+  // ---- Delete my data (real app, not demo): confirm -> local copy gone,
+  // back on the welcome page. Last check: it navigates away.
+  const del = await browser.newPage();
+  del.on('dialog', (d) => d.accept());
+  await del.goto(`${ROOT}app.html`, { waitUntil: 'networkidle' });
+  await del.waitForSelector('#pieces-body tr', { timeout: 10000 });
+  await del.click('.settings-gear');
+  await del.waitForSelector('#settings-dialog[open]');
+  check('delete: danger zone is visible in the real app',
+    (await del.locator('#settings-dialog .delete-zone').isVisible()));
+  await del.click('[data-action="delete-data"]');
+  await del.waitForURL('**/index.html', { timeout: 5000 });
+  check('delete: data wiped and back on the welcome page',
+    (await del.evaluate(() => localStorage.getItem('practiae-gdrive:v1') === null
+      && localStorage.getItem('practiae:mode') === null)) &&
+    (await del.locator('.welcome-hero h1').textContent()) === 'Practiae');
 } finally {
   await browser.close();
 }

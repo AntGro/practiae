@@ -9,6 +9,24 @@
   :root { --bg: #171512; --surface: #221f1c; --surface2: #2e2a26;
     --text: #f0ebe6; --muted: #a89f96; --border: #3d3833; --accent: #c9a0e8; --accent2: #e0a878; }
 }
+/* Manual theme override (Settings): beats the media query above by
+   specificity, so an explicit Light/Dark wins over the OS preference,
+   and System (no data-theme) falls back to it. */
+html[data-theme="dark"] { --bg: #171512; --surface: #221f1c; --surface2: #2e2a26;
+  --text: #f0ebe6; --muted: #a89f96; --border: #3d3833; --accent: #c9a0e8; --accent2: #e0a878; }
+html[data-theme="light"] { --bg: #f7f5f2; --surface: #ffffff; --surface2: #efeae6;
+  --text: #1c1a17; --muted: #6b6560; --border: #ddd6cf; --accent: #5a178a; --accent2: #7a4212; }
+html[data-theme="dark"] .routine-table td.piece-highlight { background: color-mix(in srgb, #4a6fd6 28%, transparent); }
+html[data-theme="dark"] .routine-table td.exclusion-highlight { background: color-mix(in srgb, #c65a2e 28%, transparent); }
+html[data-theme="dark"] .routine-table td.inclusion-highlight { background: color-mix(in srgb, #2e9e5b 28%, transparent); }
+html[data-theme="dark"] .tag { color: color-mix(in srgb, var(--tag-color) 55%, white);
+  border-color: color-mix(in srgb, var(--tag-color) 55%, white); }
+html[data-theme="dark"] .tag-dist-segment, html[data-theme="dark"] .legend-item i { filter: brightness(1.7); }
+html[data-theme="light"] .routine-table td.piece-highlight { background: color-mix(in srgb, #4a6fd6 18%, transparent); }
+html[data-theme="light"] .routine-table td.exclusion-highlight { background: color-mix(in srgb, #c65a2e 18%, transparent); }
+html[data-theme="light"] .routine-table td.inclusion-highlight { background: color-mix(in srgb, #2e9e5b 18%, transparent); }
+html[data-theme="light"] .tag { color: var(--tag-color, var(--accent)); border-color: var(--tag-color, var(--accent)); }
+html[data-theme="light"] .tag-dist-segment, html[data-theme="light"] .legend-item i { filter: none; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text);
   font-family: "DM Sans", system-ui, sans-serif; line-height: 1.45; }
@@ -22,6 +40,8 @@ h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
   padding: .75rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .topbar-brand { display: flex; align-items: center; gap: .6rem; }
 .topbar-brand img { border-radius: 6px; flex-shrink: 0; }
+.brand-logo { display: inline-flex; flex-shrink: 0; border-radius: 6px; }
+.brand-logo:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .brand-icon { vertical-align: -3px; }
 .top-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 /* Maximise usable space: no narrow centred column, small side padding. */
@@ -48,6 +68,9 @@ h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.danger { color: var(--danger); }
 .btn.small { padding: .25rem .5rem; font-size: .85rem; }
+.btn.icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: .45rem; line-height: 0; }
+.btn.icon-btn .lucide-icon { display: block; }
+.settings-gear { margin-top: 1rem; }
 .btn.active { outline: 2px solid var(--accent); }
 .btn:disabled { opacity: .5; cursor: wait; }
 .badge { background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: .2rem .6rem; font-size: .85rem; }
@@ -56,7 +79,7 @@ h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
 .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: .75rem 0; }
 .row .grow { flex: 1; }
 label { font-size: .9rem; }
-input[type="text"], input[type="number"], input[type="search"], textarea { background: var(--surface); color: var(--text);
+input[type="text"], input[type="number"], input[type="search"], textarea, select { background: var(--surface); color: var(--text);
   border: 1px solid var(--border); border-radius: 6px; padding: .4rem .5rem; font: inherit; }
 input[type="text"] { width: 100%; }
 textarea { width: 100%; }
@@ -140,8 +163,19 @@ textarea { width: 100%; }
 dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; max-width: 520px; width: calc(100% - 2rem); }
 dialog::backdrop { background: rgba(0,0,0,.4); }
 .draft-piece { display: block; margin: .25rem 0; }
+/* Settings dialog: one field per row, label above the control. */
+#settings-dialog .setting-field { display: block; margin: .75rem 0; }
+#settings-dialog .setting-field > span { display: block; margin-bottom: .25rem; }
+#settings-dialog .setting-field select, #settings-dialog .setting-field input { width: 100%; }
+.delete-zone { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.delete-zone h4 { margin: 0 0 .25rem; color: var(--danger); }
 /* Demo mode: Drive controls are hidden — same UI otherwise. */
 body.demo .drive-only { display: none; }
+/* ... and there is no account to delete in a demo. */
+body.demo .delete-zone { display: none; }
+/* The dialog's .setting-field rule (above) outranks body.demo .drive-only,
+   so re-hide Drive-only fields inside the dialog explicitly. */
+body.demo #settings-dialog .drive-only { display: none; }
 
 /* ---- Welcome page ----
    DeLaClaw principles: DM Sans, Lucide icons only (no emoji), card
@@ -154,7 +188,7 @@ body.demo .drive-only { display: none; }
 .welcome-hero h1 { font-size: 2.4rem; }
 .welcome-tagline { font-size: 1.15rem; font-weight: 600; margin: .75rem 0 .5rem; }
 .welcome-hero .muted { max-width: 560px; margin: 0 auto; }
-.welcome-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 2rem; }
+.welcome-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 2rem; }
 .choice-card { display: block; text-decoration: none; color: var(--text);
   border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
   background: var(--surface); }
