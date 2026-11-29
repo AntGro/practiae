@@ -16,6 +16,7 @@
 // lifetime), never in the data file, never in localStorage.
 
 import { DRIVE_SCOPE, DATA_FILE_NAME, driveFolderName } from '../config.js';
+import { t } from '../prefs.js';
 
 const TOKEN_KEY = 'practiae_drive_token';
 const DEBOUNCE_MS = 2000;
@@ -49,7 +50,7 @@ function loadGis() {
     s.src = 'https://accounts.google.com/gsi/client';
     s.async = true; s.defer = true;
     s.onload = resolve;
-    s.onerror = () => reject(new Error('Could not load Google Identity Services — check network / content blocker'));
+    s.onerror = () => reject(new Error(t('gisLoadFailed')));
     document.head.appendChild(s);
   });
 }
@@ -68,7 +69,7 @@ export async function getDriveToken(clientId, prompt = true) {
       prompt: prompt ? 'consent' : '',
       callback: (resp) => {
         settled = true; pendingToken = null;
-        if (resp.error) { reject(new Error(`Google sign-in failed: ${resp.error}`)); return; }
+        if (resp.error) { reject(new Error(t('signInFailedShort', { err: resp.error }))); return; }
         cachedToken = resp.access_token;
         tokenExpiry = Date.now() + (+resp.expires_in || 3600) * 1000;
         persistToken(cachedToken, tokenExpiry);
@@ -77,7 +78,7 @@ export async function getDriveToken(clientId, prompt = true) {
       error_callback: (err) => {
         if (settled) return;
         settled = true; pendingToken = null;
-        reject(new Error(`Google sign-in failed: ${err?.type || 'unknown error'}. If this mentions origin, add this origin as an authorised JavaScript origin on the OAuth client.`));
+        reject(new Error(t('signInFailed', { err: err?.type || 'unknown error' })));
       },
     });
     client.requestAccessToken();
@@ -87,11 +88,11 @@ export async function getDriveToken(clientId, prompt = true) {
 
 async function driveFetch(token, url, opts = {}) {
   const res = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, ...(opts.headers || {}) } });
-  if (res.status === 401) { clearDriveToken(); throw new Error('Google token expired — sign in again'); }
+  if (res.status === 401) { clearDriveToken(); throw new Error(t('tokenExpired')); }
   if (!res.ok) {
     let detail = '';
     try { detail = (await res.json()).error?.message || ''; } catch {}
-    throw new Error(`Drive request failed (${res.status}) ${detail}`.trim());
+    throw new Error(t('driveRequestFailed', { status: res.status, detail }).trim());
   }
   return res;
 }
@@ -148,7 +149,7 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
     // md5 pre-check: refuse to overwrite a remote change we have not seen.
     const meta = await fileMeta(token, folderId);
     if (meta && lastMd5 && meta.md5Checksum && meta.md5Checksum !== lastMd5 && meta.id === fileId) {
-      throw new Error('Conflict: practiae.json changed in Drive (another tab/device?) since it was last read. Reload to see the remote version before saving.');
+      throw new Error(t('driveConflict'));
     }
     const updated = await (await driveFetch(token,
       `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`,
@@ -167,7 +168,7 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
         const token = await getDriveToken(clientId, true);
         await ensureFile(token);
         await upload(token, docToSave);
-        onStatus?.({ state: 'saved', detail: 'Saved to Google Drive' });
+        onStatus?.({ state: 'saved', detail: t('statusSavedToDrive') });
       } catch (err) {
         pendingDoc = docToSave;
         onStatus?.({ state: 'error', detail: String(err.message || err) });
@@ -211,7 +212,16 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
       await ensureFile(token);
       await upload(token, doc);
     },
-    async status() { return { ok: !!cachedToken, detail: fileId ? `Drive file practiae.json (${driveFolderName()}/)` : 'Drive connected, no file yet' }; },
+    async status() { return { ok: !!cachedToken, detail: fileId ? t('driveFileStatus', { folder: driveFolderName() }) : t('driveNoFile') }; },
+    // Delete my data (Settings): trash the Drive file itself, not just
+    // the local copy. No file yet -> nothing to delete.
+    async deleteData() {
+      const token = await getDriveToken(clientId, true);
+      await ensureFile(token);
+      if (!fileId) return;
+      await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${fileId}`, { method: 'DELETE' });
+      fileId = null; lastMd5 = null;
+    },
     destroy() { destroyed = true; clearTimeout(saveTimer); clearInterval(pollTimer); },
   };
 }

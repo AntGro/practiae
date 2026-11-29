@@ -637,7 +637,7 @@ const ACTIONS = [
       await page.locator('[data-action="open-settings"]').click();
       await page.waitForSelector('#settings-dialog[open]');
       const visible = await page.locator('#setting-client-id').isVisible();
-      await page.locator('#settings-dialog .row .btn:not(.primary):not(.drive-only)').click();
+      await page.locator('#settings-dialog [data-action="close-dialog"]').click();
       return { predict: 'in demo the client-id field is hidden (drive-only) and the dialog closes',
         verify: (b, a) => visible ? 'client-id field is visible in demo mode'
           : a.settingsOpen ? 'settings dialog did not close' : null };

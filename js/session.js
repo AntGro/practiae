@@ -4,6 +4,7 @@
 // deterministic for a given (program, today).
 
 import { pieceLabel, computeTagDistribution } from './generate.js';
+import { t, dayParts } from './prefs.js';
 
 export const MAX_GAP = 30; // gap input range 0–30 days
 export const PLAY_LOG_DAYS = 180; // log window (see docs/gap-scheduling.md §1.3)
@@ -29,15 +30,13 @@ export function daysBetween(a, b) {
   return dayNumber(b) - dayNumber(a);
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** 'Fri 20 Nov' for a 'YYYY-MM-DD'. */
+/** 'Fri 20 Nov' for a 'YYYY-MM-DD' (weekday/month names follow the language). */
 export function formatDayLabel(dateStr) {
   const n = dayNumber(dateStr);
   if (!Number.isFinite(n)) return dateStr;
   const d = new Date(n * 86400000);
-  return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  const parts = dayParts();
+  return `${parts.weekdays[d.getUTCDay()]} ${d.getUTCDate()} ${parts.months[d.getUTCMonth()]}`;
 }
 
 /** Latest log date per piece id. */
@@ -75,9 +74,9 @@ export function pieceStatus(piece, lastDate, today) {
 /** Short due label for the piece list: 'never played', 'due today', 'overdue 3d', 'due in 2d'. */
 export function dueLabel(piece, lastDate, today) {
   const s = pieceStatus(piece, lastDate, today);
-  if (s.never) return 'never played';
-  if (s.dueIn <= 0) return s.overdue === 0 ? 'due today' : `overdue ${s.overdue}d`;
-  return `due in ${s.dueIn}d`;
+  if (s.never) return t('dueNever');
+  if (s.dueIn <= 0) return s.overdue === 0 ? t('dueToday') : t('dueOverdue', { n: s.overdue });
+  return t('dueIn', { n: s.dueIn });
 }
 
 function unitName(unit) {

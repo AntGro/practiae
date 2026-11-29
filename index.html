@@ -16,27 +16,33 @@
   <header class="welcome-hero">
     <img src="logo.svg" width="96" height="96" alt="Practiae logo" class="welcome-logo-img">
     <h1>Practiae</h1>
-    <p class="welcome-tagline">Build a spaced practice routine — music, sport, cooking, anything you practise.</p>
-    <p class="muted">Set how often each piece comes up. Practiae builds your day, every day. No account, no server: your data lives in your Google Drive, in one file.</p>
+    <p class="welcome-tagline" data-i18n="tagline">Build a spaced practice routine — music, sport, cooking, anything you practise.</p>
+    <p class="muted" data-i18n="heroSub">Set how often each piece comes up. Practiae builds your day, every day. No account, no server: your data lives in your Google Drive, in one file.</p>
   </header>
 
   <section class="welcome-choices">
     <a class="choice-card" href="demo.html" style="--card-color:#5a178a">
-      <div class="choice-header"><span data-icon="play" data-size="22"></span><h2>Try the demo</h2></div>
+      <div class="choice-header"><span data-icon="play" data-size="22"></span><h2 data-i18n="demoCardTitle">Try the demo</h2></div>
       <div class="choice-body">
-        <p>No sign-in. Explore the full app with the 68-piece piano program — everything stays in this browser, nothing is uploaded.</p>
-        <span class="choice-cta">Open the demo <span data-icon="arrow-right" data-size="16"></span></span>
+        <p data-i18n="demoCardBody">No sign-in. Explore the full app with the 68-piece piano program — everything stays in this browser, nothing is uploaded.</p>
+        <span class="choice-cta"><span data-i18n="demoCardCta">Open the demo</span> <span data-icon="arrow-right" data-size="16"></span></span>
       </div>
     </a>
     <a class="choice-card" href="app.html?drive=1" style="--card-color:#7a4212">
-      <div class="choice-header"><img src="icons/brand/googledrive.svg" width="22" height="22" alt="Google Drive logo"><h2>Connect Google Drive</h2></div>
+      <div class="choice-header"><img src="icons/brand/googledrive.svg" width="22" height="22" alt="Google Drive logo"><h2 data-i18n="driveCardTitle">Connect Google Drive</h2></div>
       <div class="choice-body">
-        <p>Your routines live in one <code>practiae.json</code> file in your Drive. Sign in with Google — only the <code>drive.file</code> scope, nothing else is touched.</p>
-        <span class="choice-cta">Connect Drive <span data-icon="arrow-right" data-size="16"></span></span>
+        <p><span data-i18n="driveCardBodyA">Your routines live in one</span> <code>practiae.json</code> <span data-i18n="driveCardBodyB">file in your Drive. Sign in with Google — only the</span> <code>drive.file</code> <span data-i18n="driveCardBodyC">scope, nothing else is touched.</span></p>
+        <span class="choice-cta"><span data-i18n="driveCardCta">Connect Drive</span> <span data-icon="arrow-right" data-size="16"></span></span>
+      </div>
+    </a>
+    <a class="choice-card" href="app.html?mode=local" style="--card-color:#2e6b34">
+      <div class="choice-header"><span data-icon="hard-drive" data-size="22"></span><h2 data-i18n="localCardTitle">Keep it in this browser</h2></div>
+      <div class="choice-body">
+        <p data-i18n="localCardBody">Your routines stay on this device only, in this browser. No sign-in, no Drive file — you can connect Drive later from the welcome page.</p>
+        <span class="choice-cta"><span data-i18n="localCardCta">Open in local mode</span> <span data-icon="arrow-right" data-size="16"></span></span>
       </div>
     </a>
   </section>
-  <p class="muted small welcome-note">Already have data? Connecting Drive loads your <code>practiae.json</code>. Prefer to keep it on this device only? <a href="app.html">Open the app in local mode</a>.</p>
 
   <section id="welcome-preview" class="welcome-preview">
     <div id="welcome-stats" class="welcome-stats-grid"></div>
@@ -44,17 +50,17 @@
   </section>
 
   <section class="welcome-steps">
-    <h2>How it works</h2>
+    <h2 data-i18n="howItWorks">How it works</h2>
     <ol>
-      <li><span class="step-icon" data-icon="list-checks" data-size="20"></span><strong>Set frequencies</strong><span>How often should each piece come up? 100% means every day, 50% every other day. Fix some to specific days if they must fall there.</span></li>
-      <li><span class="step-icon" data-icon="repeat" data-size="20"></span><strong>Generate</strong><span>Practiae spreads the pieces evenly across your cycle, keeps fixed days fixed, and respects your exclusion and inclusion groups.</span></li>
-      <li><span class="step-icon" data-icon="bar-chart-3" data-size="20"></span><strong>Practise</strong><span>Follow the day's list. The tag chart shows the mix at a glance, so no day is all scales and no day is all repertoire.</span></li>
+      <li><span class="step-icon" data-icon="list-checks" data-size="20"></span><strong data-i18n="step1Title">Set frequencies</strong><span data-i18n="step1Body">How often should each piece come up? 100% means every day, 50% every other day. Fix some to specific days if they must fall there.</span></li>
+      <li><span class="step-icon" data-icon="repeat" data-size="20"></span><strong data-i18n="step2Title">Generate</strong><span data-i18n="step2Body">Practiae spreads the pieces evenly across your cycle, keeps fixed days fixed, and respects your exclusion and inclusion groups.</span></li>
+      <li><span class="step-icon" data-icon="bar-chart-3" data-size="20"></span><strong data-i18n="step3Title">Practise</strong><span data-i18n="step3Body">Follow the day's list. The tag chart shows the mix at a glance, so no day is all scales and no day is all repertoire.</span></li>
     </ol>
   </section>
 
   <footer class="welcome-footer muted small">
-    Practiae is front-only: no account, no server, no tracking. Icons: Lucide. Typeface: DM Sans.
-    <a href="ATTRIBUTIONS.md">Third-party attributions</a> · <a href="https://github.com/AntGro/practiae">GitHub</a>
+    <span data-i18n="footerNote">Practiae is front-only: no account, no server, no tracking. Icons: Lucide. Typeface: DM Sans.</span>
+    <a href="ATTRIBUTIONS.md" data-i18n="attributions">Third-party attributions</a> · <a href="https://github.com/AntGro/practiae">GitHub</a>
   </footer>
 </main>
 <script type="module" src="js/welcome.js"></script>

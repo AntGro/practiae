@@ -11,6 +11,12 @@ import { seedFromDefault, currentProgram, generationPieces } from './store.js';
 import { generateRoutine } from './generate.js';
 import { tagChartHTML, tagChartLegendHTML } from './chart.js';
 import { esc } from './utils.js';
+import { t, getLang, setLang, getTheme, applyTheme } from './prefs.js';
+
+// Same preferences as the app: the hero honours the saved language and
+// theme (setLang also applies the static translations on this page).
+applyTheme(getTheme());
+setLang(getLang());
 
 const $ = (s) => document.querySelector(s);
 
@@ -23,9 +29,9 @@ let preview = null; // { tagDistribution, columns, dayTotals }
 let previewMode = 'count';
 function renderWelcomeChart() {
   if (!preview) return;
-  $('#welcome-chart').innerHTML = `<h3>What a generated week looks like</h3>
-    <p class="muted small">Tag mix per day, from the demo program — generated live just now.</p>
-    <label class="chart-mode"><span>Pieces</span><input type="checkbox" id="tag-dist-mode-welcome" ${previewMode === 'duration' ? 'checked' : ''} aria-label="Show durations instead of piece counts"><span>Duration</span></label>
+  $('#welcome-chart').innerHTML = `<h3>${esc(t('welcomeChartTitle'))}</h3>
+    <p class="muted small">${esc(t('welcomeChartSub'))}</p>
+    <label class="chart-mode"><span>${esc(t('chartPieces'))}</span><input type="checkbox" id="tag-dist-mode-welcome" ${previewMode === 'duration' ? 'checked' : ''} aria-label="${esc(t('chartDurationsAria'))}"><span>${esc(t('chartDuration'))}</span></label>
     ${tagChartHTML({ tagDistribution: preview.tagDistribution, columns: preview.columns, mode: previewMode, dayTotals: preview.dayTotals })}
     ${tagChartLegendHTML(preview.tagDistribution)}`;
 }
@@ -45,10 +51,10 @@ try {
 
   const perDay = gen.days.reduce((s, d) => s + d.length, 0) / p.num_days;
   const stats = [
-    { icon: 'music', value: p.pieces.length, label: 'pieces in the demo program', color: '#5a178a' },
-    { icon: 'repeat', value: p.num_days, label: 'days per cycle', color: '#ec4899' },
-    { icon: 'bar-chart-3', value: Math.round(perDay), label: 'pieces a day, on average', color: '#06b6d4' },
-    { icon: 'database', value: 1, label: 'file in your Google Drive', color: '#6366f1' },
+    { icon: 'music', value: p.pieces.length, label: t('statPieces'), color: '#5a178a' },
+    { icon: 'repeat', value: p.num_days, label: t('statDays'), color: '#ec4899' },
+    { icon: 'bar-chart-3', value: Math.round(perDay), label: t('statPerDay'), color: '#06b6d4' },
+    { icon: 'database', value: 1, label: t('statFile'), color: '#6366f1' },
   ];
   $('#welcome-stats').innerHTML = stats.map((s) => `
     <div class="welcome-stat-card" style="--stat-color:${s.color}">

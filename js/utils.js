@@ -1,4 +1,6 @@
 // Shared helpers. No framework, no build step.
+import { t } from './prefs.js';
+
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -91,7 +93,7 @@ export function snapPerc(perc, numDays) {
 /** Day-count label, e.g. "1 day", "4 days", "0 days". */
 export function freqLabel(perc, numDays) {
   const d = freqDays(perc, numDays);
-  return `${d} day${d === 1 ? '' : 's'}`;
+  return d === 0 ? t('freqDays0') : d === 1 ? t('freqDays1') : t('freqDaysN', { n: d });
 }
 
 /** Minutes + seconds inputs -> duration in minutes (float). */
