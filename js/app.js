@@ -553,6 +553,18 @@ function syncModeLabel() {
   if (ml) ml.textContent = DEMO ? t('modeDemoSuffix') : mode;
 }
 
+// Drive sign-in failure at boot: show the reason in a persistent banner
+// above the app instead of silently falling back to local mode. The
+// banner survives renders and later saves; it hides only on dismiss or
+// a successful Drive sign-in.
+function showDriveError(detail) {
+  const el = $('#drive-error');
+  if (!el) return;
+  $('#drive-error-detail').textContent = detail || '';
+  el.hidden = false;
+}
+function hideDriveError() { const el = $('#drive-error'); if (el) el.hidden = true; }
+
 // Delete my data (Settings danger zone): Drive file (if connected) and
 // the local copy, then back to the welcome page. Two-step confirm —
 // there is no account here, the data is the account.
@@ -664,6 +676,11 @@ document.addEventListener('click', async (e) => {
       mutate(() => { p[groupDraft.kind].push([...groupDraft.selected]); groupDraft = { kind: null, selected: new Set() }; }); break;
     case 'delete-group': mutate(() => { p[el.dataset.kind].splice(+el.dataset.index, 1); }); break;
     case 'sign-out-drive': clearDriveToken(); if (mode === 'drive') await switchMode('local'); setStatus('saved', t('statusSignedOut')); break;
+    case 'retry-drive': hideDriveError(); await switchMode('drive');
+      // switchMode leaves mode at 'local' and the reason in the save
+      // status when sign-in fails again — show it in the banner again.
+      if (mode !== 'drive') showDriveError($('#save-status')?.textContent || ''); break;
+    case 'dismiss-drive-error': hideDriveError(); break;
     case 'open-settings': $('#settings-dialog').showModal(); break;
     case 'delete-data': await deleteMyData(); break;
     // Dialog Close/Cancel buttons (no inline onclick — those are blocked
@@ -843,10 +860,13 @@ async function boot() {
     }
   } catch (e) {
     // Drive unavailable (not signed in / origin not authorised): fall back
-    // to local data rather than showing a blank page.
+    // to local data rather than showing a blank page — but keep the reason
+    // visible in the banner above the app instead of silently landing in
+    // local mode (the final setStatus below would overwrite the error).
     setStatus('error', String(e.message || e));
     adapter = createLocalAdapter(); mode = 'local';
     doc = normaliseDoc(await adapter.load());
+    showDriveError(String(e.message || e));
   }
   if (!doc || !doc.programs.length) {
     try {

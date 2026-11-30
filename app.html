@@ -31,6 +31,13 @@
   </div>
 </header>
 
+<div id="drive-error" class="drive-error" role="alert" hidden>
+  <strong data-i18n="driveUnavailableTitle">Google Drive unavailable</strong>
+  <span id="drive-error-detail" class="drive-error-detail"></span>
+  <button class="btn small" data-action="retry-drive" data-i18n="retryDrive">Retry Google Drive</button>
+  <button class="btn small" data-action="dismiss-drive-error" data-i18n-aria-label="closeBtn" aria-label="Close">×</button>
+</div>
+
 <main class="layout">
   <aside class="programs">
     <h2 data-i18n="programsTitle">Programs</h2>

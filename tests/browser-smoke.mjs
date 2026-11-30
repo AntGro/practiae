@@ -50,7 +50,34 @@ try {
     (await localPage.textContent('#mode-badge'))?.includes('Local'));
   check('app: no mode-switch buttons in the dashboard header',
     (await localPage.locator('#mode-local, #mode-drive').count()) === 0);
+  check('app: no Drive error banner in plain local mode',
+    (await localPage.locator('#drive-error').isHidden()));
   await localPage.close();
+
+  // Drive sign-in failure at boot shows a persistent banner instead of a
+  // silent fallback to local mode. On this VM the GIS script cannot load
+  // (no external HTTPS), so ?drive=1 fails deterministically here; the
+  // banner must still name the failure and the app must stay usable.
+  const driveFail = await browser.newPage();
+  await driveFail.goto(`${ROOT}app.html?drive=1`, { waitUntil: 'networkidle' });
+  await driveFail.waitForSelector('#pieces-body tr', { timeout: 10000 });
+  check('drive: failed sign-in shows the error banner, not a silent fallback',
+    (await driveFail.locator('#drive-error').isVisible()) &&
+    (await driveFail.locator('#drive-error strong').textContent()) === 'Google Drive unavailable' &&
+    ((await driveFail.locator('#drive-error-detail').textContent()) || '').length > 0);
+  check('drive: app still usable in local mode after the failure',
+    (await driveFail.textContent('#mode-badge'))?.includes('Local') &&
+    (await driveFail.locator('#pieces-body tr').count()) === 68 &&
+    (await driveFail.locator('[data-action="retry-drive"]').count()) === 1);
+  await driveFail.locator('[data-action="retry-drive"]').click();
+  await driveFail.waitForSelector('#drive-error', { state: 'hidden', timeout: 5000 });
+  await driveFail.waitForSelector('#drive-error', { state: 'visible', timeout: 10000 });
+  check('drive: retry re-shows the banner when sign-in fails again',
+    (await driveFail.locator('#drive-error').isVisible()));
+  await driveFail.locator('[data-action="dismiss-drive-error"]').click();
+  check('drive: dismiss hides the banner',
+    (await driveFail.locator('#drive-error').isHidden()));
+  await driveFail.close();
 
   const page = await browser.newPage();
   const consoleErrors = [];
