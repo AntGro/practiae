@@ -73,7 +73,8 @@ try {
   await driveFail.waitForSelector('#drive-error', { state: 'hidden', timeout: 5000 });
   await driveFail.waitForSelector('#drive-error', { state: 'visible', timeout: 10000 });
   check('drive: retry re-shows the banner when sign-in fails again',
-    (await driveFail.locator('#drive-error').isVisible()));
+    (await driveFail.locator('#drive-error').isVisible()) &&
+    !((await driveFail.locator('#drive-error-detail').textContent()) || '').startsWith('Save failed'));
   await driveFail.locator('[data-action="dismiss-drive-error"]').click();
   check('drive: dismiss hides the banner',
     (await driveFail.locator('#drive-error').isHidden()));
