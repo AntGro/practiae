@@ -55,6 +55,18 @@ function loadGis() {
   });
 }
 
+// Turn a GIS failure into a message the user can act on. The origin hint
+// belongs only to origin errors — a blocked popup is not an origin
+// problem, and "Save failed" never applies to a sign-in at all.
+export function signInErrorMessage(err) {
+  const raw = String(err || '');
+  if (raw.includes('popup_failed_to_open')) return t('signInPopupBlocked');
+  if (raw.includes('popup_closed_by_user')) return t('signInPopupClosed');
+  if (raw.includes('access_denied')) return t('signInDenied');
+  if (raw.includes('origin')) return t('signInFailed', { err: raw });
+  return t('signInFailedGeneric', { err: raw });
+}
+
 export async function getDriveToken(clientId, prompt = true) {
   if (cachedToken && Date.now() < tokenExpiry - 60000) return cachedToken;
   const persisted = loadPersistedToken();
@@ -69,7 +81,7 @@ export async function getDriveToken(clientId, prompt = true) {
       prompt: prompt ? 'consent' : '',
       callback: (resp) => {
         settled = true; pendingToken = null;
-        if (resp.error) { reject(new Error(t('signInFailedShort', { err: resp.error }))); return; }
+        if (resp.error) { reject(new Error(signInErrorMessage(resp.error))); return; }
         cachedToken = resp.access_token;
         tokenExpiry = Date.now() + (+resp.expires_in || 3600) * 1000;
         persistToken(cachedToken, tokenExpiry);
@@ -78,7 +90,7 @@ export async function getDriveToken(clientId, prompt = true) {
       error_callback: (err) => {
         if (settled) return;
         settled = true; pendingToken = null;
-        reject(new Error(t('signInFailed', { err: err?.type || 'unknown error' })));
+        reject(new Error(signInErrorMessage(err?.type || 'unknown error')));
       },
     });
     client.requestAccessToken();

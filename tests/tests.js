@@ -9,6 +9,7 @@ import { normaliseDoc, normaliseProgram, blankProgram, seedFromDefault, groupsAs
 import { buildSession, pieceStatus, dueLabel, todayStr, daysBetween, formatDayLabel, lastPlayedById, playedIdsOn } from '../js/session.js';
 import { formatDuration, parseDuration, freqDays, snapPerc, freqLabel, durationFromMinSec } from '../js/utils.js';
 import { t, setLang, getLang, setTheme, getTheme, applyTheme, STRINGS, LANGS } from '../js/prefs.js';
+import { signInErrorMessage } from '../js/adapters/drive.js';
 import { readFileSync } from 'node:fs';
 
 const mkPiece = (over) => ({ id: over.id ?? `p${over.rank}`, rank: over.rank, title: over.title ?? `Piece ${over.rank}`,
@@ -475,8 +476,21 @@ check('prefs: language switch translates t(), freqLabel, dueLabel, formatDayLabe
   assert.equal(getLang(), 'en');
   assert.equal(t('unknown-key'), 'unknown-key'); // missing key falls back to the key itself
 });
-check('prefs: theme defaults to system and rejects unknown values', () => {
-  assert.equal(getTheme(), 'system'); // no localStorage in node
+// Sign-in failures get a message the user can act on: a blocked popup is
+// not an origin problem, so the origin hint must not appear on it.
+check('drive: sign-in failures map to actionable messages', () => {
+  setLang('en');
+  assert.equal(signInErrorMessage('popup_failed_to_open'),
+    'The Google sign-in window could not open — your browser blocked the popup. Allow popups for this site and try again.');
+  assert.match(signInErrorMessage('popup_closed_by_user'), /closed before finishing/);
+  assert.match(signInErrorMessage('access_denied'), /declined/);
+  assert.match(signInErrorMessage('origin_mismatch'), /authorised JavaScript origin/);
+  assert.match(signInErrorMessage('weird_error'), /Google sign-in failed: weird_error/);
+  for (const err of ['popup_failed_to_open', 'popup_closed_by_user', 'access_denied', 'weird_error']) {
+    assert.doesNotMatch(signInErrorMessage(err), /authorised JavaScript origin/);
+  }
+});
+check('prefs: theme defaults to system and rejects unknown values', () => {  assert.equal(getTheme(), 'system'); // no localStorage in node
   setTheme('dark'); applyTheme('dark');
   assert.equal(getTheme(), 'system'); // setTheme persists only where localStorage exists
 });

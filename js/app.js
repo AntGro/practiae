@@ -536,7 +536,7 @@ async function switchMode(next) {
       adapter = drive; mode = 'drive';
       localStorage.setItem('practiae:mode', 'drive');
       setStatus('saved', remote ? t('statusLoadedFromDrive') : t('statusCreatedInDrive'));
-    } catch (e) { setStatus('error', String(e.message || e)); return; }
+    } catch (e) { const msg = String(e.message || e); setStatus('error', msg); return msg; }
   } else {
     if (adapter.destroy) adapter.destroy();
     adapter = createLocalAdapter(); mode = 'local';
@@ -676,10 +676,10 @@ document.addEventListener('click', async (e) => {
       mutate(() => { p[groupDraft.kind].push([...groupDraft.selected]); groupDraft = { kind: null, selected: new Set() }; }); break;
     case 'delete-group': mutate(() => { p[el.dataset.kind].splice(+el.dataset.index, 1); }); break;
     case 'sign-out-drive': clearDriveToken(); if (mode === 'drive') await switchMode('local'); setStatus('saved', t('statusSignedOut')); break;
-    case 'retry-drive': hideDriveError(); await switchMode('drive');
-      // switchMode leaves mode at 'local' and the reason in the save
-      // status when sign-in fails again — show it in the banner again.
-      if (mode !== 'drive') showDriveError($('#save-status')?.textContent || ''); break;
+    case 'retry-drive': { hideDriveError(); const err = await switchMode('drive');
+      // switchMode returns the raw failure message (the save status adds
+      // a "Save failed: " prefix, which does not belong in the banner).
+      if (mode !== 'drive' && err) showDriveError(err); break; }
     case 'dismiss-drive-error': hideDriveError(); break;
     case 'open-settings': $('#settings-dialog').showModal(); break;
     case 'delete-data': await deleteMyData(); break;
