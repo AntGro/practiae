@@ -267,4 +267,6 @@ export const STRINGS = {
   driveConflict: { en: 'Conflict: practiae.json changed in Drive (another tab/device?) since it was last read. Reload to see the remote version before saving.', fr: 'Conflit : practiae.json a changé dans Drive (autre onglet / appareil ?) depuis sa dernière lecture. Rechargez pour voir la version distante avant d’enregistrer.', es: 'Conflicto: practiae.json cambió en Drive (¿otra pestaña o dispositivo?) desde la última lectura. Recarga para ver la versión remota antes de guardar.' },
   driveFileStatus: { en: 'Drive file practiae.json ({folder}/)', fr: 'Fichier Drive practiae.json ({folder}/)', es: 'Archivo de Drive practiae.json ({folder}/)' },
   driveNoFile: { en: 'Drive connected, no file yet', fr: 'Drive connecté, aucun fichier pour l’instant', es: 'Drive conectado, aún sin archivo' },
+  driveUnavailableTitle: { en: 'Google Drive unavailable', fr: 'Google Drive indisponible', es: 'Google Drive no disponible' },
+  retryDrive: { en: 'Retry Google Drive', fr: 'Réessayer Google Drive', es: 'Reintentar Google Drive' },
 };

@@ -169,6 +169,11 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 #settings-dialog .setting-field select, #settings-dialog .setting-field input { width: 100%; }
 .delete-zone { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .delete-zone h4 { margin: 0 0 .25rem; color: var(--danger); }
+/* Drive sign-in failure at boot: persistent banner above the app, so the
+   error stays visible instead of silently falling back to local mode. */
+.drive-error { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin: .75rem 1rem 0; padding: .75rem 1rem; border: 1px solid var(--danger); border-radius: var(--radius); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
+.drive-error strong { color: var(--danger); }
+.drive-error-detail { flex: 1; min-width: 12rem; }
 /* Demo mode: Drive controls are hidden — same UI otherwise. */
 body.demo .drive-only { display: none; }
 /* ... and there is no account to delete in a demo. */
