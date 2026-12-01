@@ -67,29 +67,66 @@ export function signInErrorMessage(err) {
   return t('signInFailedGeneric', { err: raw });
 }
 
-export async function getDriveToken(clientId, prompt = true) {
+// --- Redirect-mode sign-in ---
+// Popup sign-in gets blocked in some browsers (popup_failed_to_open even
+// on a real click), so sign-in uses GIS redirect mode: requestAccessToken
+// navigates the whole page to Google, which returns to the app page with
+// the token in the URL fragment (#access_token=…). The redirect_uri must
+// be registered on the OAuth client for every app.html origin.
+
+/** Parse a GIS redirect return fragment. Pure, so the node tests cover it. */
+export function parseRedirectHash(hash) {
+  const p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+  const token = p.get('access_token');
+  if (token) return { token, expiresIn: +(p.get('expires_in') || 3600) };
+  const error = p.get('error');
+  if (error) return { error };
+  return null;
+}
+
+/** True when this page load is a GIS redirect return carrying a token. */
+export function driveRedirectPending() {
+  try { return !!parseRedirectHash(location.hash)?.token; } catch { return false; }
+}
+
+function clearHash() {
+  try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+}
+
+// `interactive` callers (boot load, switch to Drive, delete my data) may
+// start the redirect when no token is available. Non-interactive callers
+// (save, poll) must never navigate the page away mid-session: they only
+// ever use an existing token, and fail with tokenExpired otherwise.
+export async function getDriveToken(clientId, interactive = true) {
+  // A GIS redirect return carries the token (or the error) in the fragment.
+  const ret = typeof location !== 'undefined' ? parseRedirectHash(location.hash) : null;
+  if (ret?.token) {
+    cachedToken = ret.token;
+    tokenExpiry = Date.now() + ret.expiresIn * 1000;
+    persistToken(cachedToken, tokenExpiry);
+    clearHash();
+    return cachedToken;
+  }
+  if (ret?.error) { clearHash(); throw new Error(signInErrorMessage(ret.error)); }
   if (cachedToken && Date.now() < tokenExpiry - 60000) return cachedToken;
   const persisted = loadPersistedToken();
   if (persisted) { cachedToken = persisted.token; tokenExpiry = persisted.expiry; return cachedToken; }
+  if (!interactive) throw new Error(t('tokenExpired'));
   if (pendingToken) return pendingToken;
   await loadGis();
+  // Remember the chosen mode across the round trip: the return lands on
+  // the bare app page, without the hero's ?drive=1.
+  try { localStorage.setItem('practiae:mode', 'drive'); } catch {}
   pendingToken = new Promise((resolve, reject) => {
-    let settled = false;
     const client = google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: DRIVE_SCOPE,
-      prompt: prompt ? 'consent' : '',
-      callback: (resp) => {
-        settled = true; pendingToken = null;
-        if (resp.error) { reject(new Error(signInErrorMessage(resp.error))); return; }
-        cachedToken = resp.access_token;
-        tokenExpiry = Date.now() + (+resp.expires_in || 3600) * 1000;
-        persistToken(cachedToken, tokenExpiry);
-        resolve(cachedToken);
-      },
+      ux_mode: 'redirect',
+      redirect_uri: location.origin + location.pathname,
+      // No callback in redirect mode (the browser leaves the page); the
+      // error_callback only fires when GIS refuses to start the redirect.
       error_callback: (err) => {
-        if (settled) return;
-        settled = true; pendingToken = null;
+        pendingToken = null;
         reject(new Error(signInErrorMessage(err?.type || 'unknown error')));
       },
     });
@@ -177,7 +214,9 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
       const docToSave = pendingDoc; pendingDoc = null;
       try {
         onStatus?.({ state: 'saving' });
-        const token = await getDriveToken(clientId, true);
+        // Non-interactive: a save must never redirect the page away to
+        // re-sign-in; an expired token fails the save visibly instead.
+        const token = await getDriveToken(clientId, false);
         await ensureFile(token);
         await upload(token, docToSave);
         onStatus?.({ state: 'saved', detail: t('statusSavedToDrive') });
