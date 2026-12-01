@@ -9,7 +9,7 @@ import { normaliseDoc, normaliseProgram, blankProgram, seedFromDefault, groupsAs
 import { buildSession, pieceStatus, dueLabel, todayStr, daysBetween, formatDayLabel, lastPlayedById, playedIdsOn } from '../js/session.js';
 import { formatDuration, parseDuration, freqDays, snapPerc, freqLabel, durationFromMinSec } from '../js/utils.js';
 import { t, setLang, getLang, setTheme, getTheme, applyTheme, STRINGS, LANGS } from '../js/prefs.js';
-import { signInErrorMessage } from '../js/adapters/drive.js';
+import { signInErrorMessage, parseRedirectHash } from '../js/adapters/drive.js';
 import { readFileSync } from 'node:fs';
 
 const mkPiece = (over) => ({ id: over.id ?? `p${over.rank}`, rank: over.rank, title: over.title ?? `Piece ${over.rank}`,
@@ -489,6 +489,17 @@ check('drive: sign-in failures map to actionable messages', () => {
   for (const err of ['popup_failed_to_open', 'popup_closed_by_user', 'access_denied', 'weird_error']) {
     assert.doesNotMatch(signInErrorMessage(err), /authorised JavaScript origin/);
   }
+});
+// Redirect-mode sign-in returns with the token (or the error) in the URL
+// fragment; the parser is what boot relies on to land back in Drive mode.
+check('drive: redirect return fragment parses token and error', () => {
+  assert.deepEqual(parseRedirectHash('#access_token=tok123&expires_in=3599&scope=x'),
+    { token: 'tok123', expiresIn: 3599 });
+  assert.deepEqual(parseRedirectHash('#access_token=tok123'), { token: 'tok123', expiresIn: 3600 });
+  assert.deepEqual(parseRedirectHash('#error=access_denied'), { error: 'access_denied' });
+  assert.equal(parseRedirectHash(''), null);
+  assert.equal(parseRedirectHash('#state=abc'), null);
+  assert.equal(parseRedirectHash(null), null);
 });
 check('prefs: theme defaults to system and rejects unknown values', () => {  assert.equal(getTheme(), 'system'); // no localStorage in node
   setTheme('dark'); applyTheme('dark');

@@ -12,7 +12,7 @@ import { buildSession, todayStr, dueLabel, lastPlayedById, playedIdsOn, formatDa
 import { pieceLabel, tagColor, parseDayPattern } from './generate.js';
 import { generateOptimizedRoutine } from './optimize.js';
 import { createLocalAdapter, DEMO_KEY, LOCAL_STORAGE_KEY } from './adapters/local.js';
-import { createDriveAdapter, getDriveToken, clearDriveToken } from './adapters/drive.js';
+import { createDriveAdapter, getDriveToken, clearDriveToken, driveRedirectPending } from './adapters/drive.js';
 import { tagChartHTML, tagChartLegendHTML } from './chart.js';
 import { t, getLang, setLang, getTheme, setTheme, applyTheme, applyStaticI18n } from './prefs.js';
 import { lucideIcon } from './icons.js';
@@ -43,6 +43,9 @@ let mode = DEMO ? 'local'
 // old header Local button did — instead of showing a stale local copy.
 const heroLocalSwitch = !DEMO && modeParam === 'local' && storedMode === 'drive';
 if (heroLocalSwitch) mode = 'drive';
+// A GIS redirect return lands on the bare app page (no ?drive=1): the
+// token in the fragment IS the sign-in, so the mode is Drive.
+if (!DEMO && driveRedirectPending()) mode = 'drive';
 let adapter = DEMO ? createLocalAdapter(DEMO_KEY) : createLocalAdapter();
 let clientId = resolveClientId();
 let saveState = { state: 'saved', detail: '' };
