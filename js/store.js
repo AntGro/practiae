@@ -106,6 +106,7 @@ export function seedFromDefault(defaultRoutine) {
 }
 
 export function currentProgram(doc) {
+  if (!doc) return null;
   return doc.programs.find((p) => p.id === doc.current_program_id) || doc.programs[0] || null;
 }
 export function renumber(program) {
