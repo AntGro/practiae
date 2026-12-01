@@ -1,0 +1,7 @@
+# Cloudflare Pages serves static assets with max-age=14400 by default,
+# which left browsers running the previous build for hours after a
+# deploy (the popup-mode sign-in survived the redirect-mode ship this
+# way). Revalidate on every load instead: the files are tiny, and an
+# ETag round-trip is cheap.
+/*
+  Cache-Control: public, max-age=0, must-revalidate
