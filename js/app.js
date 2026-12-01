@@ -589,6 +589,10 @@ async function deleteMyData() {
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-action]');
   if (!el) return;
+  // The static buttons are clickable while the document is still
+  // loading (in Drive mode that window spans the sign-in round trip):
+  // ignore those clicks instead of crashing on a null doc.
+  if (!doc) return;
   const action = el.dataset.action;
   const id = el.dataset.id;
   const p = prog();
@@ -694,6 +698,7 @@ document.addEventListener('click', async (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (!doc) return;
   const slider = e.target.closest('[data-piece-slider]');
   if (slider) {
     const p = prog(); const piece = p.pieces.find((x) => x.id === slider.dataset.pieceSlider);
@@ -725,9 +730,11 @@ document.addEventListener('input', (e) => {
   if (dp) { dp.checked ? groupDraft.selected.add(dp.dataset.draftPiece) : groupDraft.selected.delete(dp.dataset.draftPiece); }
 });
 document.addEventListener('input', (e) => {
+  if (!doc) return;
   if (e.target.id === 'search-pieces') { searchQuery = e.target.value.trim().toLowerCase(); renderPieces(); }
 });
 document.addEventListener('change', (e) => {
+  if (!doc) return;
   if (e.target.id === 'hide-zero') { hideZero = e.target.checked; renderPieces(); }
   if (e.target.id === 'tag-dist-mode') { chartMode = e.target.checked ? 'duration' : 'count'; renderRoutine(); }
   if (e.target.id === 'schedule-mode') {

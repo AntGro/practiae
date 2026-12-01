@@ -80,6 +80,25 @@ try {
     (await driveFail.locator('#drive-error').isHidden()));
   await driveFail.close();
 
+  // Boot window: the static buttons are clickable while the document is
+  // still loading (in Drive mode that window spans the sign-in round
+  // trip). Holding the seed fetch open and clicking must not throw —
+  // the delegated handlers ignore clicks until the doc exists.
+  const bootRace = await browser.newPage();
+  const bootErrors = [];
+  bootRace.on('pageerror', (e) => bootErrors.push(String(e)));
+  await bootRace.route('**/data/default_routine.json', async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await bootRace.goto(`${ROOT}app.html?mode=local`, { waitUntil: 'domcontentloaded' });
+  await bootRace.click('[data-action="add-program"]');
+  await bootRace.waitForSelector('#program-list .program-item', { timeout: 10000 });
+  check('clicks during the boot window do not crash', bootErrors.length === 0, bootErrors.join(' | '));
+  check('the swallowed boot-window click added no program',
+    (await bootRace.locator('#program-list .program-item').count()) === 1);
+  await bootRace.close();
+
   const page = await browser.newPage();
   const consoleErrors = [];
   const pageErrors = [];
