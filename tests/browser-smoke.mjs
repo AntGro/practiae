@@ -2,7 +2,7 @@
 // Run: node tests/browser-smoke.mjs
 // Requires: playwright installed (npm i -D playwright; npx playwright install chromium)
 // and the app served locally: node serve.mjs
-// Checks, in a real Chromium on this machine: no sign-in, 68 pieces,
+// Checks, in a real Chromium on this machine: no sign-in, 98 pieces,
 // slider edit persists across reload (localStorage demo key),
 // Generate builds the routine table + tag chart, Add piece works.
 // Exits non-zero on any failure; prints console/page errors.
@@ -35,12 +35,12 @@ try {
   await welcome.waitForSelector('.welcome-stat-card', { timeout: 10000 });
   check('welcome: 4 live stat cards', (await welcome.locator('.welcome-stat-card').count()) === 4);
   check('welcome: tag chart rendered from the seed program',
-    (await welcome.locator('#welcome-chart .tag-dist-col').count()) === 8);
+    (await welcome.locator('#welcome-chart .tag-dist-col').count()) === 16);
   check('welcome: no emoji in the page', !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(await welcome.content()));
   await welcome.click('.choice-card[href="demo.html"]');
   await welcome.waitForSelector('#pieces-body tr', { timeout: 10000 });
   check('welcome: demo choice opens the demo app',
-    (await welcome.locator('#pieces-body tr').count()) === 68);
+    (await welcome.locator('#pieces-body tr').count()) === 98);
 
   // The welcome page's Local card opens the real app in local mode.
   const localPage = await browser.newPage();
@@ -70,7 +70,7 @@ try {
     ((await driveFail.locator('#drive-error-detail').textContent()) || '').length > 0);
   check('drive: app still usable in local mode after the failure',
     (await driveFail.textContent('#mode-badge'))?.includes('Local') &&
-    (await driveFail.locator('#pieces-body tr').count()) === 68 &&
+    (await driveFail.locator('#pieces-body tr').count()) === 98 &&
     (await driveFail.locator('[data-action="retry-drive"]').count()) === 1);
   // Retry starts the redirect again; the simulated Google error brings
   // the app back with the banner up (via a full reload this time).
@@ -132,7 +132,7 @@ try {
     (await page.locator('.settings-gear[data-action="open-settings"]').count()) === 1);
   check('program "Toutes les pièces" listed', (await page.textContent('#program-list'))?.includes('Toutes les pièces'));
   const rows = await page.locator('#pieces-body tr').count();
-  check('68 piece rows', rows === 68, `got ${rows}`);
+  check('98 piece rows', rows === 98, `got ${rows}`);
   check('view toggle hidden on desktop', !(await page.locator('.view-toggle').isVisible()));
 
   // Edit: set first piece slider to 50, then reload and check persistence.
@@ -142,7 +142,7 @@ try {
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector('#pieces-body tr');
   const firstPerc = await page.locator('.perc-val').first().textContent();
-  check('slider edit persists across reload', firstPerc?.trim() === '4 days', `got ${firstPerc}`);
+  check('slider edit persists across reload', firstPerc?.trim() === '8 days', `got ${firstPerc}`);
   // The native step is 1%: the day grid snaps in JS (a fractional native
   // step like 100/3 makes Chromium clamp the slider's max to 66.67%).
   const firstStep = await page.locator('[data-piece-slider]').first().getAttribute('step');
@@ -210,7 +210,7 @@ try {
   await page.waitForTimeout(300);
   const copiedLines = (await page.evaluate(() => window.__copied) || '').split('\n');
   check('copy routine is TSV with one column per day',
-    copiedLines.length === 69 &&
+    copiedLines.length === 99 &&
     copiedLines.every((l) => l.split('\t').length === 9) &&
     copiedLines[0].split('\t').slice(1).join('|') === 'Jour 1|Jour 2|Jour 3|Jour 4|Jour 5|Jour 6|Jour 7|Jour 8' &&
     copiedLines[1].split('\t')[0] === '1.');
@@ -300,21 +300,21 @@ try {
   // Add a piece.
   await page.click('[data-action="add-piece"]');
   const rowsAfter = await page.locator('#pieces-body tr').count();
-  check('add piece grows table to 69 rows', rowsAfter === 69, `got ${rowsAfter}`);
+  check('add piece grows table to 99 rows', rowsAfter === 99, `got ${rowsAfter}`);
   // Wait for the debounced save to flush, then confirm the new piece
   // persisted — the mobile page below reads the same localStorage.
   await page.waitForTimeout(2500);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector('#pieces-body tr');
   check('added piece persists across reload',
-    (await page.locator('#pieces-body tr').count()) === 69);
+    (await page.locator('#pieces-body tr').count()) === 99);
 
   // Regression checks from the fuzz campaign (seed 1, Nov 18):
   // 1. A tag filter must not survive a program switch — its checkboxes
   //    are built from the current program's tags only, so a stale filter
   //    left the new program empty with no way to clear it.
   await page.locator('[data-filter-tag="Chap. III."]').check();
-  check('tag filter narrows the list', (await page.locator('#pieces-body tr[data-piece-id]').count()) === 22);
+  check('tag filter narrows the list', (await page.locator('#pieces-body tr[data-piece-id]').count()) === 29);
   await page.click('[data-action="add-program"]');
   await page.waitForTimeout(200);
   check('tag filter is cleared on program switch',
@@ -389,7 +389,7 @@ try {
   check('mobile: pieces table hidden, cards shown',
     !(await mob.locator('.pieces-table').isVisible()) && (await mob.locator('.piece-card').first().isVisible()));
   // Note: newPage() is a fresh browser context, so the mobile page reads
-  // its own localStorage (the 68-piece seed), not the desktop page's.
+  // its own localStorage (the 98-piece seed), not the desktop page's.
   const cardCount = await mob.locator('.piece-card').count();
   const mobRows = await mob.locator('#pieces-body tr').count();
   check('mobile: one card per piece', cardCount === mobRows, `got ${cardCount} cards, ${mobRows} rows`);
@@ -424,7 +424,7 @@ try {
   await cardSlider.fill('25');
   await mob.waitForTimeout(200);
   check('mobile: card slider updates its value',
-    (await mob.locator('.piece-card .perc-val').first().textContent())?.trim() === '2 / 8'); // 25% of 8 days
+    (await mob.locator('.piece-card .perc-val').first().textContent())?.trim() === '4 / 16'); // 25% of 16 days
   // Tap-to-edit on a card title (no double-click on touch).
   await mob.locator('.card-title').first().click();
   await mob.waitForSelector('.piece-card .inline-edit', { timeout: 5000 });
@@ -518,15 +518,17 @@ try {
   check('gap: gap input shows "every 7 days · never played"',
     (await mob.locator('.piece-card .gap-val').first().textContent())?.includes('every 7 days') &&
     (await mob.locator('.piece-card .gap-val').first().textContent())?.includes('never played'));
-  await mob.locator('#session-minutes').fill('30');
+  // 120 min fits the whole program (~101 min of durations) — the point is
+  // a fresh gap program sessions everything that is due today.
+  await mob.locator('#session-minutes').fill('120');
   await mob.locator('#session-minutes').blur();
   await mob.waitForTimeout(200);
   await mob.click('.mobile-bar [data-action="generate"]');
   await mob.waitForTimeout(400);
   const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  check('gap: session is dated today with all 68 pieces',
+  check('gap: session is dated today with all 98 pieces',
     (await mob.locator('.day-chip.active').textContent()) === todayLabel &&
-    (await mob.locator('.day-list li').count()) === 68);
+    (await mob.locator('.day-list li').count()) === 98);
   const firstTitle = await mob.locator('.day-list li .day-label').first().textContent();
   await mob.locator('.day-list li').first().click();
   await mob.waitForTimeout(300);
@@ -541,7 +543,7 @@ try {
   await mob.click('.mobile-bar [data-action="generate"]');
   await mob.waitForTimeout(400);
   check('gap: a ticked piece is not in the next session the same day',
-    (await mob.locator('.day-list li').count()) === 67 &&
+    (await mob.locator('.day-list li').count()) === 97 &&
     (await mob.locator('.day-list li .day-label', { hasText: firstTitle }).count()) === 0);
   check('mobile: no page errors', mobErrors.length === 0, mobErrors.join(' | '));
   // ---- Delete my data (real app, not demo): confirm -> local copy gone,

@@ -98,10 +98,10 @@ export function normaliseDoc(raw) {
 }
 
 export function seedFromDefault(defaultRoutine) {
+  // The bundled default is a single-program export; its own num_days and
+  // day_names rule (16 days for the current "Toutes les pièces"). The
+  // 8-day fallback only covers a seed that carries no num_days at all.
   const p = normaliseProgram({ ...defaultRoutine, num_days: defaultRoutine.num_days || 8 }, 0);
-  // The bundled default has no num_days; Flask defaults to 8.
-  p.num_days = 8;
-  p.day_names = Array.from({ length: 8 }, (_, i) => `Jour ${i + 1}`);
   return { schema_version: SCHEMA_VERSION, programs: [p], current_program_id: p.id };
 }
 
