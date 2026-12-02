@@ -54,13 +54,16 @@ try {
     (await localPage.locator('#drive-error').isHidden()));
   await localPage.close();
 
-  // Drive sign-in failure at boot shows a persistent banner instead of a
-  // silent fallback to local mode. On this VM the GIS script cannot load
-  // (no external HTTPS), so ?drive=1 fails deterministically here; the
-  // banner must still name the failure and the app must stay usable.
+  // Drive sign-in failure shows a persistent banner instead of a silent
+  // fallback to local mode. Sign-in is a direct OAuth redirect, so the
+  // test intercepts the authorization URL and plays Google returning an
+  // error (#error=access_denied) — the app must land back, show the
+  // banner with the reason, and stay usable on local data.
   const driveFail = await browser.newPage();
+  await driveFail.route('https://accounts.google.com/o/oauth2/**', (route) =>
+    route.fulfill({ status: 302, headers: { location: `${ROOT}app.html#error=access_denied` } }));
   await driveFail.goto(`${ROOT}app.html?drive=1`, { waitUntil: 'networkidle' });
-  await driveFail.waitForSelector('#pieces-body tr', { timeout: 10000 });
+  await driveFail.waitForSelector('#pieces-body tr', { timeout: 15000 });
   check('drive: failed sign-in shows the error banner, not a silent fallback',
     (await driveFail.locator('#drive-error').isVisible()) &&
     (await driveFail.locator('#drive-error strong').textContent()) === 'Google Drive unavailable' &&
@@ -69,9 +72,11 @@ try {
     (await driveFail.textContent('#mode-badge'))?.includes('Local') &&
     (await driveFail.locator('#pieces-body tr').count()) === 68 &&
     (await driveFail.locator('[data-action="retry-drive"]').count()) === 1);
+  // Retry starts the redirect again; the simulated Google error brings
+  // the app back with the banner up (via a full reload this time).
   await driveFail.locator('[data-action="retry-drive"]').click();
-  await driveFail.waitForSelector('#drive-error', { state: 'hidden', timeout: 5000 });
-  await driveFail.waitForSelector('#drive-error', { state: 'visible', timeout: 10000 });
+  await driveFail.waitForSelector('#drive-error', { state: 'visible', timeout: 15000 });
+  await driveFail.waitForSelector('#pieces-body tr', { timeout: 15000 });
   check('drive: retry re-shows the banner when sign-in fails again',
     (await driveFail.locator('#drive-error').isVisible()) &&
     !((await driveFail.locator('#drive-error-detail').textContent()) || '').startsWith('Save failed'));
