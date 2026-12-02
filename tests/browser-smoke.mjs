@@ -222,6 +222,47 @@ try {
   check('desktop: selected day survives reload (saved in the document)',
     (await page.locator('#routine-mobile .day-chip.active').textContent()) === 'Jour 3' &&
     (await page.locator('#routine-mobile').isVisible()));
+  // Frequency-mode ticks are document state too: tick a piece, reload,
+  // and the mark must still be there; Untick all clears it.
+  await page.locator('#routine-mobile .day-list li').first().click();
+  await page.waitForTimeout(400);
+  check('desktop: ticking marks the piece done',
+    (await page.locator('#routine-mobile .day-list li.done').count()) === 1);
+  await page.waitForTimeout(800);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('#routine-mobile .day-list li', { timeout: 10000 });
+  check('desktop: the tick survives reload (saved in the document)',
+    (await page.locator('#routine-mobile .day-list li.done').count()) === 1);
+  await page.locator('[data-action="routine-clear-done"]').click();
+  await page.waitForTimeout(300);
+  check('desktop: Untick all clears the persisted marks',
+    (await page.locator('#routine-mobile .day-list li.done').count()) === 0);
+  // A 16-day cycle overflows the chip strip: stepping to the last day
+  // with the next arrow must scroll its chip into view.
+  await page.locator('#num-days').fill('16');
+  await page.locator('#num-days').blur();
+  await page.click('.filters [data-action="generate"]');
+  await page.waitForSelector('#routine-mobile .day-chip', { timeout: 10000 });
+  check('desktop: 16-day cycle renders 16 chips',
+    (await page.locator('#routine-mobile .day-chip').count()) === 16);
+  for (let i = 0; i < 15; i++) { await page.locator('#routine-mobile .day-nav > .btn').nth(1).click(); await page.waitForTimeout(60); }
+  check('desktop: next arrow reaches Jour 16',
+    (await page.locator('#routine-mobile .day-chip.active').textContent()) === 'Jour 16');
+  check('desktop: the active chip is scrolled into view in the strip',
+    await page.evaluate(() => {
+      const strip = document.querySelector('#routine-mobile .day-chips');
+      const chip = strip?.querySelector('.day-chip.active');
+      if (!strip || !chip) return false;
+      const sr = strip.getBoundingClientRect();
+      const cr = chip.getBoundingClientRect();
+      return cr.left >= sr.left - 1 && cr.right <= sr.right + 1;
+    }));
+  // Restore the 8-day cycle the following checks are built on. (Still
+  // in day view here, so the table is attached but hidden.)
+  await page.locator('#num-days').fill('8');
+  await page.locator('#num-days').blur();
+  await page.click('.filters [data-action="generate"]');
+  await page.waitForSelector('.routine-table', { state: 'attached', timeout: 10000 });
   await page.click('.routine-view-btn[data-view="table"]');
   await page.waitForSelector('.routine-table', { timeout: 5000 });
   check('desktop: switching back restores the table',

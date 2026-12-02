@@ -75,6 +75,12 @@ export function normaliseProgram(raw, orderIndex = 0) {
     seenLog.add(key);
     p.play_log.push({ date: e.date, piece_id: e.piece_id });
   }
+  // Frequency-mode done marks live on the pinned routine ("day::label"
+  // keys): keep them a clean, deduplicated string array.
+  if (p.pinned_routine && typeof p.pinned_routine === 'object' && 'done' in p.pinned_routine) {
+    const arr = Array.isArray(p.pinned_routine.done) ? p.pinned_routine.done : [];
+    p.pinned_routine.done = [...new Set(arr.filter((k) => typeof k === 'string'))];
+  }
   // Flask rank-groups -> id-groups, when the group entries are numbers.
   const rankToId = new Map(p.pieces.map((pc) => [pc.rank, pc.id]));
   for (const key of ['exclusion_groups', 'inclusion_groups']) {

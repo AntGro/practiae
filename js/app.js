@@ -56,10 +56,12 @@ let searchQuery = '';
 let routineDay = 0; // day-by-day routine view: which day is shown (mirrors prog.selected_day, which is saved)
 let routineProgId = null; // program routineDay was loaded from
 let mobileView = 'pieces'; // phone view toggle: 'pieces' (edit) or 'routine' (day view)
-let routineDone = new Set(); // mobile day view: items tapped done during a practice session (in-memory only; a new routine starts fresh)
-const doneKey = (progId, day, label) => `${progId}::${day}::${label}`;
-function clearDone(progId) { for (const k of [...routineDone]) if (k.startsWith(`${progId}::`)) routineDone.delete(k); }
-function clearDoneDay(progId, day) { const prefix = `${progId}::${day}::`; for (const k of [...routineDone]) if (k.startsWith(prefix)) routineDone.delete(k); }
+// Frequency mode: done marks live on the pinned routine itself
+// (keys "day::label"), so they are saved in the document — Drive-synced
+// and kept across reloads. A new routine replaces the pinned one and
+// starts fresh. Gap mode does not use this: its ticks are the play log.
+const doneKey = (day, label) => `${day}::${label}`;
+function doneSet(p) { return new Set(p?.pinned_routine?.done || []); }
 let chartMode = 'count'; // tag chart: 'count' (pieces) or 'duration' (minutes)
 let pinnedPiece = null; // routine cell highlight pinned by click (touch)
 let groupDraft = { kind: null, selected: new Set() };
@@ -273,16 +275,17 @@ function renderRoutine() {
   const isGap = p.mode === 'gap';
   const today = todayStr();
   // Gap mode: an item is done iff the play log has it for today (the log
-  // is the record — unlike frequency mode, where done marks are in-memory
-  // only). The session's ids rows give the piece id per cell.
+  // is the record). Frequency mode reads the marks stored on the pinned
+  // routine. The session's ids rows give the piece id per cell.
   const playedToday = isGap ? playedIdsOn(p.play_log, today) : null;
-  // Mobile day-by-day view: one day at a time beats an 8-column table
-  // squeezed onto a phone. The desktop table is hidden on mobile.
+  const freqDone = isGap ? null : doneSet(p);
+  // Day-by-day view: one day at a time beats a wide table squeezed onto
+  // a phone; on desktop it is the Table / Day by day switch's day side.
   const day = Math.max(0, Math.min(routineDay, r.columns.length - 1));
   routineDay = day;
   const isDone = (item) => isGap
     ? (item.id ? playedToday.has(item.id) : false)
-    : routineDone.has(doneKey(p.id, day, item.label));
+    : freqDone.has(doneKey(day, item.label));
   const items = r.data.map((row, rIdx) => ({ label: row[day], id: r.ids?.[rIdx]?.[day] || null })).filter((x) => x.label);
   const doneCount = items.reduce((n, item) => n + (isDone(item) ? 1 : 0), 0);
   // Gap mode: a session generated on another day is stale — the user
@@ -305,6 +308,19 @@ function renderRoutine() {
     }).join('')}</ol>
     ${doneCount > 0 ? `<button class="btn small" data-action="routine-clear-done" data-day="${day}">${esc(t('untickAll'))}</button>` : ''}
     <p class="muted small">${esc(t('tapToMarkDone'))}</p>`;
+  // The chip strip scrolls horizontally when the cycle has more days
+  // than fit (16 days overflow even a laptop width): keep the selected
+  // day's chip in view, scrolling the strip the minimum needed. When
+  // the day view is hidden (desktop table view), the rects are all 0
+  // and this is a no-op.
+  const strip = mob.querySelector('.day-chips');
+  const activeChip = strip?.querySelector('.day-chip.active');
+  if (strip && activeChip) {
+    const sr = strip.getBoundingClientRect();
+    const cr = activeChip.getBoundingClientRect();
+    if (cr.left < sr.left) strip.scrollLeft -= sr.left - cr.left + 4;
+    else if (cr.right > sr.right) strip.scrollLeft += cr.right - sr.right + 4;
+  }
   const maxRows = r.data.length;
   // data-piece on each non-empty cell powers the hover/click highlighting
   // below (same attribute the Flask app used).
@@ -516,7 +532,6 @@ async function doGenerate(btn) {
   await guard(btn, async () => {
     routineDay = 0; // a new routine/session opens on day 1 in the day view
     p.selected_day = 0; // persisted by the mutate() below, like the routine
-    clearDone(p.id); // a new routine starts a fresh practice session
     if (p.mode === 'gap') {
       // Gap mode: one session for today, from the gaps and the play log.
       const session = buildSession(p, todayStr());
@@ -652,7 +667,7 @@ document.addEventListener('click', async (e) => {
     case 'routine-day-item': {
       // Gap mode: ticking records the play in the log (persisted); the
       // done state reads the log, so it survives reloads. Frequency mode
-      // keeps the in-memory done set.
+      // stores the mark on the pinned routine — also persisted.
       if (prog()?.mode === 'gap' && el.dataset.pieceId) {
         const id = el.dataset.pieceId;
         const today = todayStr();
@@ -662,9 +677,13 @@ document.addEventListener('click', async (e) => {
           else p.play_log.push({ date: today, piece_id: id });
         });
       } else {
-        const key = doneKey(prog()?.id, +el.dataset.day, el.dataset.piece);
-        routineDone.has(key) ? routineDone.delete(key) : routineDone.add(key);
-        renderRoutine();
+        const key = doneKey(+el.dataset.day, el.dataset.piece);
+        mutate(() => {
+          const r = p.pinned_routine; if (!r) return;
+          const done = new Set(r.done || []);
+          if (done.has(key)) done.delete(key); else done.add(key);
+          r.done = [...done];
+        });
       }
       break; }
     case 'routine-clear-done': {
@@ -673,8 +692,8 @@ document.addEventListener('click', async (e) => {
         const ids = new Set((prog()?.pinned_routine?.ids || []).flat().filter(Boolean));
         mutate(() => { p.play_log = p.play_log.filter((e) => !(e.date === today && ids.has(e.piece_id))); });
       } else {
-        clearDoneDay(prog()?.id, +el.dataset.day);
-        renderRoutine();
+        const dayPrefix = `${+el.dataset.day}::`;
+        mutate(() => { const r = p.pinned_routine; if (r?.done) r.done = r.done.filter((k) => !k.startsWith(dayPrefix)); });
       }
       break; }
     case 'switch-view': setMobileView(el.dataset.view); break;
@@ -684,7 +703,7 @@ document.addEventListener('click', async (e) => {
     case 'edit-days': openDaysDialog(id); break;
     case 'edit-notes': openNotesDialog(id); break;
     case 'generate': await doGenerate(el); break;
-    case 'unpin': clearDone(p.id); mutate(() => { p.pinned_routine = null; p.is_routine_pinned = false; }); break;
+    case 'unpin': mutate(() => { p.pinned_routine = null; p.is_routine_pinned = false; }); break;
     case 'copy-routine': { if (!p.pinned_routine) break;
       // TSV, not a bullet list: pasting into Google Sheets / Excel splits
       // on tabs, so each day lands in its own column. First column is the
@@ -763,7 +782,7 @@ document.addEventListener('change', (e) => {
     const p = prog();
     // Switching modes converts every piece (perc <-> gap) and clears the
     // pinned routine; the play log is kept (see docs/gap-scheduling.md).
-    mutate(() => { convertMode(p, e.target.value === 'gap' ? 'gap' : 'frequency'); clearDone(p.id); });
+    mutate(() => { convertMode(p, e.target.value === 'gap' ? 'gap' : 'frequency'); });
     e.target.value = p.mode;
   }
   if (e.target.id === 'session-minutes') {
