@@ -270,7 +270,7 @@ export const STRINGS = {
   tokenExpired: { en: 'Google token expired — sign in again', fr: 'Jeton Google expiré — reconnectez-vous', es: 'Token de Google caducado: inicia sesión de nuevo' },
   driveRequestFailed: { en: 'Drive request failed ({status}) {detail}', fr: 'Échec de la requête Drive ({status}) {detail}', es: 'Error en la petición a Drive ({status}) {detail}' },
   driveConflict: { en: 'Conflict: practiae.json changed in Drive (another tab/device?) since it was last read. Reload to see the remote version before saving.', fr: 'Conflit : practiae.json a changé dans Drive (autre onglet / appareil ?) depuis sa dernière lecture. Rechargez pour voir la version distante avant d’enregistrer.', es: 'Conflicto: practiae.json cambió en Drive (¿otra pestaña o dispositivo?) desde la última lectura. Recarga para ver la versión remota antes de guardar.' },
-  driveFileStatus: { en: 'Drive file practiae.json ({folder}/)', fr: 'Fichier Drive practiae.json ({folder}/)', es: 'Archivo de Drive practiae.json ({folder}/)' },
+  driveFileStatus: { en: 'Drive folder {folder}/ (split data files)', fr: 'Dossier Drive {folder}/ (fichiers de données séparés)', es: 'Carpeta de Drive {folder}/ (archivos de datos separados)' },
   driveNoFile: { en: 'Drive connected, no file yet', fr: 'Drive connecté, aucun fichier pour l’instant', es: 'Drive conectado, aún sin archivo' },
   driveUnavailableTitle: { en: 'Google Drive unavailable', fr: 'Google Drive indisponible', es: 'Google Drive no disponible' },
   retryDrive: { en: 'Retry Google Drive', fr: 'Réessayer Google Drive', es: 'Reintentar Google Drive' },

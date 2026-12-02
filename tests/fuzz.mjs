@@ -18,8 +18,8 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { snapPerc } from '../js/utils.js';
 
-const DEMO_KEY = 'practiae-gdrive:demo:v1';
-const LOCAL_KEY = 'practiae-gdrive:v1';
+const DEMO_BASE = 'practiae-gdrive:demo';
+const LOCAL_BASE = 'practiae-gdrive';
 const CLIENT_KEY = 'practiae:client_id';
 const seed = parseInt(process.argv[2] || '1', 10);
 const STEPS = parseInt(process.argv[3] || '60', 10);
@@ -30,7 +30,7 @@ const MOBILE = process.argv.includes('--mobile');
 // field: it is hidden in demo mode (drive-only).
 const LOCAL = process.argv.includes('--local');
 const PAGE = LOCAL ? 'app.html' : 'demo.html';
-const STORAGE_KEY = LOCAL ? LOCAL_KEY : DEMO_KEY;
+const STORAGE_BASE = LOCAL ? LOCAL_BASE : DEMO_BASE;
 
 // --- seeded RNG (mulberry32) ---
 function mulberry32(a) {
@@ -63,8 +63,24 @@ let pinnedLabel = null;
 
 // --- state snapshot ---
 async function snapshot(page) {
-  return page.evaluate(([key, mobile]) => {
-    const doc = JSON.parse(localStorage.getItem(key) || 'null');
+  return page.evaluate(([base, mobile]) => {
+    // Schema v2 stores the document split into per-part keys; this
+    // reassembles it exactly as js/parts.js assembleDoc does.
+    const get = (k) => JSON.parse(localStorage.getItem(`${base}:v2:${k}`) || 'null');
+    const settings = get('settings');
+    let doc = null;
+    if (settings) {
+      doc = { schema_version: settings.schema_version, current_program_id: settings.current_program_id,
+        programs: (settings.programs || []).map((e) => {
+          const fields = get(`program:${e.id}`) || {};
+          const { kind, schema_version, program_id, ...progFields } = fields;
+          const routine = get(`routine:${e.id}`)?.routine ?? null;
+          const day = get(`day:${e.id}`) || {};
+          const pinned = routine && day.done != null ? { ...routine, done: day.done } : routine;
+          return { ...progFields, id: e.id, pieces: get(`pieces:${e.id}`)?.pieces || [],
+            pinned_routine: pinned, selected_day: day.selected_day ?? 0, play_log: day.play_log || [] };
+        }) };
+    }
     const prog = doc?.programs.find((p) => p.id === doc.current_program_id) || doc?.programs[0];
     const q = (s) => document.querySelector(s);
     const qa = (s) => [...document.querySelectorAll(s)];
@@ -108,7 +124,7 @@ async function snapshot(page) {
       modeBadge: q('#mode-badge')?.textContent || '',
       clientId: localStorage.getItem('practiae:client_id') || null,
     };
-  }, [STORAGE_KEY, MOBILE]);
+  }, [STORAGE_BASE, MOBILE]);
 }
 // Chrome falls back to "download" for non-ASCII blob filenames — the app
 // sanitises them in utils.download; mirror that here for expectations.
@@ -686,7 +702,9 @@ async function main() {
 
   // Fresh seed data for this run.
   await page.goto(`http://localhost:8000/${PAGE}`, { waitUntil: 'networkidle' });
-  await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+  await page.evaluate((base) => {
+    Object.keys(localStorage).filter((k) => k.startsWith(`${base}:`)).forEach((k) => localStorage.removeItem(k));
+  }, STORAGE_BASE);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector(MOBILE ? '#pieces-cards .piece-card' : '#pieces-body tr', { timeout: 10000 });
   console.log(`fuzz run — seed ${seed}, ${STEPS} steps, ${MOBILE ? 'mobile 390px' : 'desktop 1280px'}, ${LOCAL ? 'local mode' : 'demo mode'}`);

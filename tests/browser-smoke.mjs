@@ -89,57 +89,153 @@ try {
   check('drive: dismiss hides the banner',
     (await driveFail.locator('#drive-error').isHidden()));
   await driveFail.close();
+  // Fake Drive, end to end, against an in-memory Drive store whose
+  // upload responses — like the real API's — omit md5Checksum (the
+  // adapter must re-read it; trusting the response once made every
+  // second save "conflict" with the app's own first save).
+  // Scenario A: a v1 practiae.json migrates to the v2 split on load,
+  // and afterwards each kind of change uploads exactly its own part.
+  function makeFakeDrive(seed) {
+    let seq = 0;
+    const files = new Map();
+    const uploads = [];
+    const add = ({ name, mimeType = 'application/json', parents = [], body = null }) => {
+      const id = `fake-${++seq}`;
+      const f = { id, name, mimeType, parents, body, v: 0, md5: null };
+      f.md5 = `md5-${id}-0`;
+      files.set(id, f);
+      return f;
+    };
+    seed?.(add);
+    const bump = (f) => { f.v += 1; f.md5 = `md5-${f.id}-${f.v}`; };
+    const meta = (f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents, md5Checksum: f.md5 });
+    const multipartBodies = (raw) => (`\n${raw}`).split(/\r?\n--/).slice(1).map((c) => {
+      const i = c.indexOf('\r\n\r\n');
+      const body = (i >= 0 ? c.slice(i + 4) : c).replace(/\r\n--[\s\S]*$/, '').trim();
+      try { return JSON.parse(body); } catch { return null; }
+    }).filter(Boolean);
+    const install = async (page) => {
+      await page.route('https://accounts.google.com/o/oauth2/**', (route) => {
+        const url = new URL(route.request().url());
+        const loc = `${url.searchParams.get('redirect_uri')}#access_token=fake-token&token_type=Bearer&expires_in=3600&state=${url.searchParams.get('state')}`;
+        return route.fulfill({ status: 302, headers: { location: loc } });
+      });
+      await page.route('https://www.googleapis.com/**', (route) => {
+        const req = route.request();
+        const url = new URL(req.url());
+        const json = (obj, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(obj) });
+        const idMatch = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/);
+        const upMatch = url.pathname.match(/^\/upload\/drive\/v3\/files(?:\/([^/]+))?$/);
+        if (url.pathname === '/drive/v3/files' && req.method() === 'GET') {
+          const q = url.searchParams.get('q') || '';
+          const nameQ = q.match(/name='([^']+)'/);
+          if (q.includes('application/vnd.google-apps.folder') && nameQ) {
+            return json({ files: [...files.values()].filter((f) => f.mimeType === 'application/vnd.google-apps.folder' && f.name === nameQ[1]).map(meta) });
+          }
+          return json({ files: [...files.values()].map(meta) });
+        }
+        if (url.pathname === '/drive/v3/files' && req.method() === 'POST') {
+          const b = JSON.parse(req.postData() || '{}');
+          const f = add({ name: b.name, mimeType: b.mimeType, parents: b.parents || [] });
+          return json({ id: f.id, name: f.name });
+        }
+        if (idMatch && req.method() === 'GET' && url.searchParams.has('alt')) return json(files.get(idMatch[1])?.body ?? {});
+        if (idMatch && req.method() === 'GET') return json({ md5Checksum: files.get(idMatch[1])?.md5 });
+        if (idMatch && req.method() === 'PATCH') {
+          const b = JSON.parse(req.postData() || '{}');
+          const f = files.get(idMatch[1]);
+          if (f && b.name) f.name = b.name;
+          if (f && b.trashed) files.delete(f.id);
+          return json({});
+        }
+        if (idMatch && req.method() === 'DELETE') { files.delete(idMatch[1]); return json({}); }
+        if (upMatch && req.method() === 'POST') {
+          const parts = multipartBodies(req.postData() || '');
+          const metadata = parts.find((p) => p && p.name && !p.kind);
+          const content = parts.find((p) => p && p.kind);
+          const f = add({ name: metadata?.name, parents: metadata?.parents || [], body: content });
+          uploads.push(f.name);
+          return json({ id: f.id, name: f.name, mimeType: 'application/json' }); // no md5Checksum, like the real API
+        }
+        if (upMatch && req.method() === 'PATCH') {
+          const f = files.get(upMatch[1]);
+          if (f) { f.body = JSON.parse(req.postData() || '{}'); bump(f); uploads.push(f.name); }
+          return json({ id: f?.id, name: f?.name, mimeType: 'application/json' }); // no md5Checksum, like the real API
+        }
+        return json({});
+      });
+    };
+    return { files, uploads, install,
+      byName: (name) => [...files.values()].filter((f) => f.name === name),
+      waitFor: async (page, fn, what) => { for (let i = 0; i < 60 && !fn(); i++) await page.waitForTimeout(250); if (!fn()) throw new Error(`fake Drive: timed out waiting for ${what}`); } };
+  }
 
-  // Fake Drive, end to end: sign-in redirect, find file, download, and
-  // repeated saves against a Drive API stub whose upload responses —
-  // like the real API's — omit md5Checksum. Regression (2 Dec 2026):
-  // the adapter kept the pre-upload md5 after a save, so the NEXT save
-  // "conflicted" with the app's own previous save and the user was
-  // told practiae.json had changed in Drive when it had not.
-  const fake = { md5: 'md5-1', uploads: 0, doc: { schema_version: 1, programs: [], current_program_id: null } };
+  const legacyDoc = { schema_version: 1, current_program_id: 'prog-1', programs: [
+    { id: 'prog-1', name: 'Legacy', num_days: 8, pieces: [
+      { id: 'pa', rank: 0, title: 'Alpha', composer: '', perc: 100, tags: [], custom_days: null, notes: '', duration_min: 0, gap: 0 },
+      { id: 'pb', rank: 1, title: 'Beta', composer: '', perc: 100, tags: [], custom_days: null, notes: '', duration_min: 0, gap: 0 }] }] };
+  const fakeA = makeFakeDrive((add) => {
+    const root = add({ name: 'PractiaeDev', mimeType: 'application/vnd.google-apps.folder' });
+    add({ name: 'practiae.json', parents: [root.id], body: legacyDoc });
+  });
   const driveOk = await browser.newPage();
-  await driveOk.route('https://accounts.google.com/o/oauth2/**', (route) => {
-    const url = new URL(route.request().url());
-    const loc = `${url.searchParams.get('redirect_uri')}#access_token=fake-token&token_type=Bearer&expires_in=3600&state=${url.searchParams.get('state')}`;
-    return route.fulfill({ status: 302, headers: { location: loc } });
-  });
-  await driveOk.route('https://www.googleapis.com/**', (route) => {
-    const req = route.request();
-    const url = new URL(req.url());
-    const json = (obj) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(obj) });
-    if (url.pathname === '/drive/v3/files' && req.method() === 'GET') {
-      const q = url.searchParams.get('q') || '';
-      if (q.includes('application/vnd.google-apps.folder')) return json({ files: [{ id: 'folder-1', name: 'PractiaeDev' }] });
-      return json({ files: [{ id: 'file-1', name: 'practiae.json', md5Checksum: fake.md5, modifiedTime: '2026-12-02T00:00:00.000Z' }] });
-    }
-    if (url.pathname === '/drive/v3/files/file-1' && req.method() === 'GET') return json(fake.doc);
-    if (url.pathname === '/upload/drive/v3/files/file-1' && req.method() === 'PATCH') {
-      fake.uploads += 1;
-      fake.doc = JSON.parse(req.postData() || '{}');
-      fake.md5 = `md5-${fake.uploads + 1}`;
-      return json({ id: 'file-1', name: 'practiae.json', mimeType: 'application/json' }); // no md5Checksum, like the real API
-    }
-    return json({});
-  });
+  await fakeA.install(driveOk);
   await driveOk.goto(`${ROOT}app.html?drive=1`, { waitUntil: 'networkidle' });
   await driveOk.waitForSelector('#pieces-body tr', { timeout: 15000 });
-  check('drive: fake Drive sign-in loads the seeded program',
-    (await driveOk.locator('#pieces-body tr').count()) === 98 &&
+  await fakeA.waitFor(driveOk, () => fakeA.byName('settings.json').length === 1, 'migration to write settings.json');
+  check('drive: v1 file migrates to the v2 split on load',
+    (await driveOk.locator('#pieces-body tr').count()) === 2 &&
+    fakeA.byName('settings.json').length === 1 &&
+    fakeA.byName('practiae.json').length === 0 &&
+    fakeA.byName('practiae.backup-v1.json').length === 1 &&
+    fakeA.byName('program.json').length === 1 && fakeA.byName('pieces.json').length === 1 &&
+    fakeA.byName('routine.json').length === 1 && fakeA.byName('day_to_day.json').length === 1 &&
+    fakeA.byName('settings.json')[0].body.schema_version === 2 &&
     !((await driveOk.textContent('#mode-badge')) || '').includes('Local'));
-  const waitUploads = async (n) => { for (let i = 0; i < 60 && fake.uploads < n; i++) await driveOk.waitForTimeout(250); };
-  await waitUploads(1); // the boot seed save
-  // Two more saves in quick succession: with the stale-md5 bug, the
-  // second save already reported a conflict with the app's own writes.
+  const waitUploadCount = async (fake, page, n) => { for (let i = 0; i < 60 && fake.uploads.length < n; i++) await page.waitForTimeout(250); };
+  fakeA.uploads.length = 0;
   await driveOk.locator('[data-action="add-piece"]').click();
-  await waitUploads(2);
-  await driveOk.locator('[data-action="add-piece"]').click();
-  await waitUploads(3);
-  await driveOk.waitForTimeout(300);
-  check('drive: repeated saves succeed, no false conflict with own writes',
-    fake.uploads >= 3 &&
+  await waitUploadCount(fakeA, driveOk, 1);
+  await driveOk.waitForTimeout(400);
+  check('drive: editing a piece uploads pieces.json only',
+    JSON.stringify(fakeA.uploads) === JSON.stringify(['pieces.json']), `uploads=${fakeA.uploads}`);
+  fakeA.uploads.length = 0;
+  await driveOk.locator('[data-action="generate"]').first().click();
+  await waitUploadCount(fakeA, driveOk, 1);
+  await driveOk.waitForTimeout(400);
+  check('drive: generating uploads the routine part, not the pieces',
+    fakeA.uploads.includes('routine.json') && !fakeA.uploads.includes('pieces.json'), `uploads=${fakeA.uploads}`);
+  fakeA.uploads.length = 0;
+  await driveOk.locator('[data-action="routine-view"][data-view="day"]').click();
+  await driveOk.locator('.day-list li[data-action="routine-day-item"]').first().click();
+  await waitUploadCount(fakeA, driveOk, 1);
+  await driveOk.waitForTimeout(400);
+  check('drive: ticking uploads day_to_day.json only, no false conflict',
+    JSON.stringify(fakeA.uploads) === JSON.stringify(['day_to_day.json']) &&
     !((await driveOk.locator('#save-status').textContent()) || '').includes('Conflict'),
-    `uploads=${fake.uploads} status=${await driveOk.locator('#save-status').textContent()}`);
+    `uploads=${fakeA.uploads} status=${await driveOk.locator('#save-status').textContent()}`);
   await driveOk.close();
+
+  // Scenario B: an empty Drive gets the full split on the boot seed
+  // save, and a reload reads the parts back without saving anything.
+  const fakeB = makeFakeDrive(null);
+  const driveFresh = await browser.newPage();
+  await fakeB.install(driveFresh);
+  await driveFresh.goto(`${ROOT}app.html?drive=1`, { waitUntil: 'networkidle' });
+  await driveFresh.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await fakeB.waitFor(driveFresh, () => fakeB.byName('settings.json').length === 1, 'seed save to write settings.json');
+  check('drive: fresh Drive receives the full split',
+    (await driveFresh.locator('#pieces-body tr').count()) === 98 &&
+    fakeB.byName('program.json').length === 1 && fakeB.byName('pieces.json').length === 1 &&
+    fakeB.byName('routine.json').length === 1 && fakeB.byName('day_to_day.json').length === 1);
+  fakeB.uploads.length = 0;
+  await driveFresh.reload({ waitUntil: 'networkidle' });
+  await driveFresh.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await driveFresh.waitForTimeout(800);
+  check('drive: reload reads the parts back, saving nothing',
+    (await driveFresh.locator('#pieces-body tr').count()) === 98 && fakeB.uploads.length === 0,
+    `uploads=${fakeB.uploads}`);
+  await driveFresh.close();
 
   // Boot window: the static buttons are clickable while the document is
   // still loading (in Drive mode that window spans the sign-in round
@@ -220,10 +316,11 @@ try {
   await page.locator('#num-days').fill('8');
   await page.locator('#num-days').blur();
   await page.waitForTimeout(200);
-  const stored = await page.evaluate(() => localStorage.getItem('practiae-gdrive:demo:v1'));
+  const stored = await page.evaluate(() => localStorage.getItem('practiae-gdrive:demo:v2:settings'));
   check('demo key used in localStorage', !!stored && stored.includes('Toutes les pièces'));
   const realKey = await page.evaluate(() => localStorage.getItem('practiae-gdrive:v1'));
-  check('real local key untouched', realKey === null);
+  const realV2 = await page.evaluate(() => localStorage.getItem('practiae-gdrive:v2:settings'));
+  check('real local key untouched', realKey === null && realV2 === null);
 
   // Generate (desktop button in the filters row; the sticky mobile bar
   // has a second one, hidden on desktop).
@@ -658,8 +755,8 @@ try {
   await mob.waitForTimeout(300);
   check('gap: ticking writes the play to the log (persisted)',
     await mob.evaluate(() => {
-      const doc = JSON.parse(localStorage.getItem('practiae-gdrive:demo:v1'));
-      const log = doc.programs[0].play_log;
+      const key = Object.keys(localStorage).find((k) => k.startsWith('practiae-gdrive:demo:v2:day:'));
+      const log = JSON.parse(localStorage.getItem(key)).play_log;
       const d = new Date();
       const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       return log.length === 1 && log[0].date === ds;
@@ -684,6 +781,8 @@ try {
   await del.waitForURL('**/index.html', { timeout: 5000 });
   check('delete: data wiped and back on the welcome page',
     (await del.evaluate(() => localStorage.getItem('practiae-gdrive:v1') === null
+      && localStorage.getItem('practiae-gdrive:v2:settings') === null
+      && localStorage.getItem('practiae-gdrive:demo:v2:settings') === null
       && localStorage.getItem('practiae:mode') === null)) &&
     (await del.locator('.welcome-hero h1').textContent()) === 'Practiae');
 } finally {

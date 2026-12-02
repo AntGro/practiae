@@ -11,7 +11,7 @@ import { blankPiece, blankProgram, normaliseDoc, seedFromDefault, currentProgram
 import { buildSession, todayStr, dueLabel, lastPlayedById, playedIdsOn, formatDayLabel } from './session.js';
 import { pieceLabel, tagColor, parseDayPattern } from './generate.js';
 import { generateOptimizedRoutine } from './optimize.js';
-import { createLocalAdapter, DEMO_KEY, LOCAL_STORAGE_KEY } from './adapters/local.js';
+import { createLocalAdapter, DEMO_BASE, clearLocalData } from './adapters/local.js';
 import { createDriveAdapter, getDriveToken, clearDriveToken, driveRedirectPending } from './adapters/drive.js';
 import { tagChartHTML, tagChartLegendHTML } from './chart.js';
 import { t, getLang, setLang, getTheme, setTheme, applyTheme, applyStaticI18n } from './prefs.js';
@@ -46,7 +46,7 @@ if (heroLocalSwitch) mode = 'drive';
 // A sign-in redirect return lands on the bare app page (no ?drive=1): the
 // token in the fragment IS the sign-in, so the mode is Drive.
 if (!DEMO && driveRedirectPending()) mode = 'drive';
-let adapter = DEMO ? createLocalAdapter(DEMO_KEY) : createLocalAdapter();
+let adapter = DEMO ? createLocalAdapter(DEMO_BASE) : createLocalAdapter();
 let clientId = resolveClientId();
 let saveState = { state: 'saved', detail: '' };
 let generated = null; // { days, tagDistribution } in memory for current program
@@ -630,11 +630,8 @@ async function deleteMyData() {
   } catch (e) { setStatus('error', t('deleteFailed', { detail: String(e.message || e) })); return; }
   if (adapter.destroy) adapter.destroy();
   clearDriveToken();
-  try {
-    localStorage.removeItem(LOCAL_STORAGE_KEY);
-    localStorage.removeItem(DEMO_KEY);
-    localStorage.removeItem('practiae:mode');
-  } catch {}
+  clearLocalData();
+  try { localStorage.removeItem('practiae:mode'); } catch {}
   location.href = 'index.html';
 }
 

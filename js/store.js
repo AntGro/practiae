@@ -1,8 +1,10 @@
 // Data model + persistence orchestration.
 // Practiae's data is one document: { schema_version, programs[], current_program_id }.
-// That maps to ONE Drive file (practiae.json) — unlike DeLaClaw's per-table
-// files, because a Practiae program (pieces + groups + pinned routine) is
-// edited as a unit and is small. Adapters only know load/save of that
+// In memory it stays whole; persistence splits it into parts
+// (js/parts.js, schema v2) so a save only moves what changed — a
+// program (pieces + groups + pinned routine) is edited as a unit, but
+// its parts change at very different rates (ticks daily, pieces rarely,
+// the routine only on Generate). Adapters only know load/save of the
 // document; all program/piece logic lives here, adapter-agnostic.
 //
 // Piece shape (ported from routine_render DbPiece + utils.Piece):
