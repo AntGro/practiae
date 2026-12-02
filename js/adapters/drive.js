@@ -8,10 +8,15 @@
 // Flow: find-or-create folder -> find-or-create practiae.json -> download
 // on boot -> debounced upload (2s) on every mutation -> poll every 30s
 // for remote changes (md5). Before overwriting, re-read the file's md5:
-// if it changed since our last read/write and we did not write it, refuse
-// and report a conflict instead of silently overwriting another tab.
-// (DeLaClaw learned ETags are not returned in practice for Drive files,
-// so md5 is the pre-check here, as in its extension data contracts.)
+// if it changed since our last read/write, download and compare — the
+// same content (another tab saved the identical doc, or our own save
+// raced the check) is adopted, not a conflict; only a genuinely
+// different remote doc refuses the save instead of being silently
+// overwritten. After every upload the md5 is re-read from the server:
+// the upload response does not reliably carry md5Checksum, and trusting
+// it once made every second save "conflict" with the app's own first
+// save. (DeLaClaw learned ETags are not returned in practice for Drive
+// files, so md5 is the pre-check here, as in its extension contracts.)
 //
 // Token: in-memory + sessionStorage (survives refresh within its ~1h
 // lifetime), never in the data file, never in localStorage.
@@ -172,9 +177,11 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
   let folderId = null;
   let fileId = null;
   let lastMd5 = null;
+  let lastDocJson = null; // the doc body as last read or written by us
   let saveTimer = null;
   let pollTimer = null;
   let pendingDoc = null;
+  let saveInFlight = false;
   let destroyed = false;
 
   async function ensureFile(token) {
@@ -196,18 +203,36 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
       const created = await (await driveFetch(token,
         'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
         { method: 'POST', body: form })).json();
-      fileId = created.id; lastMd5 = created.md5Checksum || null;
+      fileId = created.id;
+      // The upload response does not reliably carry md5Checksum:
+      // re-read the metadata so the next save's pre-check compares
+      // against the file as it now is, not as it was before this save.
+      const after = await fileMeta(token, folderId);
+      lastMd5 = after?.md5Checksum || created.md5Checksum || null;
+      lastDocJson = body;
       return;
     }
     // md5 pre-check: refuse to overwrite a remote change we have not seen.
     const meta = await fileMeta(token, folderId);
     if (meta && lastMd5 && meta.md5Checksum && meta.md5Checksum !== lastMd5 && meta.id === fileId) {
-      throw new Error(t('driveConflict'));
+      // The file changed since our last read/write. If what is there
+      // now is the content we already hold — another tab saved the
+      // identical doc, or our own previous save raced this check —
+      // it is not a conflict: adopt the new md5 and proceed.
+      let same = false;
+      try {
+        const res = await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
+        same = JSON.stringify(await res.json(), null, 2) === lastDocJson;
+      } catch {}
+      if (!same) throw new Error(t('driveConflict'));
+      lastMd5 = meta.md5Checksum;
     }
-    const updated = await (await driveFetch(token,
+    await driveFetch(token,
       `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`,
-      { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body })).json();
-    lastMd5 = updated.md5Checksum || meta?.md5Checksum || lastMd5;
+      { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
+    const after = await fileMeta(token, folderId);
+    lastMd5 = after?.md5Checksum || lastMd5;
+    lastDocJson = body;
   }
 
   function scheduleSave(doc) {
@@ -216,6 +241,7 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
     saveTimer = setTimeout(async () => {
       if (destroyed || !pendingDoc) return;
       const docToSave = pendingDoc; pendingDoc = null;
+      saveInFlight = true;
       try {
         onStatus?.({ state: 'saving' });
         // Non-interactive: a save must never redirect the page away to
@@ -227,21 +253,30 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
       } catch (err) {
         pendingDoc = docToSave;
         onStatus?.({ state: 'error', detail: String(err.message || err) });
-      }
+      } finally { saveInFlight = false; }
     }, DEBOUNCE_MS);
   }
 
   function startPolling() {
     clearInterval(pollTimer);
     pollTimer = setInterval(async () => {
-      if (destroyed || !fileId || pendingDoc) return;
+      // Skip only while a save is actually in flight. A doc left pending
+      // by a FAILED save must not block polling: the poll is what
+      // refreshes lastMd5 and adopts the remote version, so blocking it
+      // deadlocked every later save into the same conflict.
+      if (destroyed || !fileId || saveInFlight) return;
       try {
         const token = await getDriveToken(clientId, false);
         const meta = await fileMeta(token, folderId);
         if (meta && lastMd5 && meta.md5Checksum && meta.md5Checksum !== lastMd5) {
           lastMd5 = meta.md5Checksum;
           const res = await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
-          onRemoteChange?.(await res.json());
+          const remote = await res.json();
+          // The app adopts the remote doc as its new base; a stale
+          // pending save of the pre-adoption doc must not overwrite it.
+          pendingDoc = null;
+          lastDocJson = JSON.stringify(remote, null, 2);
+          onRemoteChange?.(remote);
         }
       } catch { /* poll failures are silent; next poll retries */ }
     }, POLL_MS);
@@ -256,6 +291,7 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
       if (!fileId) return null;
       const res = await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
       const doc = await res.json();
+      lastDocJson = JSON.stringify(doc, null, 2);
       startPolling();
       return doc;
     },
@@ -275,7 +311,7 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
       await ensureFile(token);
       if (!fileId) return;
       await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${fileId}`, { method: 'DELETE' });
-      fileId = null; lastMd5 = null;
+      fileId = null; lastMd5 = null; lastDocJson = null;
     },
     destroy() { destroyed = true; clearTimeout(saveTimer); clearInterval(pollTimer); },
   };

@@ -90,6 +90,57 @@ try {
     (await driveFail.locator('#drive-error').isHidden()));
   await driveFail.close();
 
+  // Fake Drive, end to end: sign-in redirect, find file, download, and
+  // repeated saves against a Drive API stub whose upload responses —
+  // like the real API's — omit md5Checksum. Regression (2 Dec 2026):
+  // the adapter kept the pre-upload md5 after a save, so the NEXT save
+  // "conflicted" with the app's own previous save and the user was
+  // told practiae.json had changed in Drive when it had not.
+  const fake = { md5: 'md5-1', uploads: 0, doc: { schema_version: 1, programs: [], current_program_id: null } };
+  const driveOk = await browser.newPage();
+  await driveOk.route('https://accounts.google.com/o/oauth2/**', (route) => {
+    const url = new URL(route.request().url());
+    const loc = `${url.searchParams.get('redirect_uri')}#access_token=fake-token&token_type=Bearer&expires_in=3600&state=${url.searchParams.get('state')}`;
+    return route.fulfill({ status: 302, headers: { location: loc } });
+  });
+  await driveOk.route('https://www.googleapis.com/**', (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const json = (obj) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(obj) });
+    if (url.pathname === '/drive/v3/files' && req.method() === 'GET') {
+      const q = url.searchParams.get('q') || '';
+      if (q.includes('application/vnd.google-apps.folder')) return json({ files: [{ id: 'folder-1', name: 'PractiaeDev' }] });
+      return json({ files: [{ id: 'file-1', name: 'practiae.json', md5Checksum: fake.md5, modifiedTime: '2026-12-02T00:00:00.000Z' }] });
+    }
+    if (url.pathname === '/drive/v3/files/file-1' && req.method() === 'GET') return json(fake.doc);
+    if (url.pathname === '/upload/drive/v3/files/file-1' && req.method() === 'PATCH') {
+      fake.uploads += 1;
+      fake.doc = JSON.parse(req.postData() || '{}');
+      fake.md5 = `md5-${fake.uploads + 1}`;
+      return json({ id: 'file-1', name: 'practiae.json', mimeType: 'application/json' }); // no md5Checksum, like the real API
+    }
+    return json({});
+  });
+  await driveOk.goto(`${ROOT}app.html?drive=1`, { waitUntil: 'networkidle' });
+  await driveOk.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  check('drive: fake Drive sign-in loads the seeded program',
+    (await driveOk.locator('#pieces-body tr').count()) === 98 &&
+    !((await driveOk.textContent('#mode-badge')) || '').includes('Local'));
+  const waitUploads = async (n) => { for (let i = 0; i < 60 && fake.uploads < n; i++) await driveOk.waitForTimeout(250); };
+  await waitUploads(1); // the boot seed save
+  // Two more saves in quick succession: with the stale-md5 bug, the
+  // second save already reported a conflict with the app's own writes.
+  await driveOk.locator('[data-action="add-piece"]').click();
+  await waitUploads(2);
+  await driveOk.locator('[data-action="add-piece"]').click();
+  await waitUploads(3);
+  await driveOk.waitForTimeout(300);
+  check('drive: repeated saves succeed, no false conflict with own writes',
+    fake.uploads >= 3 &&
+    !((await driveOk.locator('#save-status').textContent()) || '').includes('Conflict'),
+    `uploads=${fake.uploads} status=${await driveOk.locator('#save-status').textContent()}`);
+  await driveOk.close();
+
   // Boot window: the static buttons are clickable while the document is
   // still loading (in Drive mode that window spans the sign-in round
   // trip). Holding the seed fetch open and clicking must not throw —
