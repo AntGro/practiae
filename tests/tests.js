@@ -150,6 +150,15 @@ check('store: selected_day is kept and clamped', () => {
   assert.equal(blankProgram().selected_day, 0);
 });
 
+// Frequency-mode done marks are stored on the pinned routine and
+// survive normalisation as a clean string array.
+check('store: pinned routine done marks are kept and sanitised', () => {
+  const p = normaliseProgram({ num_days: 8, pinned_routine: { columns: ['Jour 1'], indices: ['1.'], data: [['A']], done: ['0::A', '0::A', 5, '1::B'] } });
+  assert.deepEqual(p.pinned_routine.done, ['0::A', '1::B']);
+  const q = normaliseProgram({ num_days: 8, pinned_routine: { columns: [], indices: [], data: [] } });
+  assert.equal('done' in q.pinned_routine, false);
+});
+
 // Durations display as m:ss, as in the Flask routine table — never a raw
 // float ("2.3333333333333335"). Seconds truncate, as the Flask template does.
 // Frequency slider: the day grid snaps in JS (snapPerc), not via a native
