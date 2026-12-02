@@ -11,6 +11,7 @@ import { buildSession, pieceStatus, dueLabel, todayStr, daysBetween, formatDayLa
 import { formatDuration, parseDuration, freqDays, snapPerc, freqLabel, durationFromMinSec } from '../js/utils.js';
 import { t, setLang, getLang, setTheme, getTheme, applyTheme, STRINGS, LANGS } from '../js/prefs.js';
 import { signInErrorMessage, parseRedirectHash } from '../js/adapters/drive.js';
+import { splitDoc, assembleDoc } from '../js/parts.js';
 import { readFileSync } from 'node:fs';
 
 const mkPiece = (over) => ({ id: over.id ?? `p${over.rank}`, rank: over.rank, title: over.title ?? `Piece ${over.rank}`,
@@ -158,6 +159,101 @@ check('store: pinned routine done marks are kept and sanitised', () => {
   const q = normaliseProgram({ num_days: 8, pinned_routine: { columns: [], indices: [], data: [] } });
   assert.equal('done' in q.pinned_routine, false);
 });
+
+// ---------- storage split (js/parts.js, schema v2) ----------
+// The document is stored as parts so a save moves only what changed.
+// Round trip must be exact: split -> assemble -> normalise returns the
+// normalised document, for a frequency program (done marks on the
+// routine) and a gap program (session without a done key) alike.
+check('parts: split/assemble round trip is exact', () => {
+  const today = todayStr();
+  const doc = normaliseDoc({ programs: [
+    { name: 'Freq', num_days: 8, selected_day: 3,
+      pieces: [{ title: 'A', perc: 100 }, { title: 'B', perc: 50 }],
+      pinned_routine: { columns: ['Jour 1'], indices: ['1.'], data: [['A']], tag_distribution: {}, done: ['0::A'] },
+      is_routine_pinned: true },
+    { name: 'Gap', num_days: 8, mode: 'gap',
+      pieces: [{ title: 'C', gap: 2 }],
+      pinned_routine: { date: today, items: [] }, is_routine_pinned: true },
+  ], current_program_id: null });
+  doc.programs[0].play_log = [{ date: today, piece_id: doc.programs[0].pieces[0].id }];
+  const bodies = new Map(splitDoc(doc).map((part) => [part.key, part.body]));
+  assert.deepEqual(normaliseDoc(assembleDoc(bodies)), doc);
+});
+
+check('parts: inventory, settings content, done marks in the day part', () => {
+  const doc = normaliseDoc({ programs: [
+    { name: 'One', pieces: [{ title: 'A' }], pinned_routine: { columns: [], indices: [], data: [], done: ['0::A'] } },
+    { name: 'Two', pieces: [{ title: 'B' }] },
+  ] });
+  const parts = splitDoc(doc);
+  assert.equal(parts.length, 1 + 2 * 4);
+  assert.deepEqual(parts.map((p) => p.name).sort(),
+    ['day_to_day.json', 'day_to_day.json', 'pieces.json', 'pieces.json', 'program.json', 'program.json', 'routine.json', 'routine.json', 'settings.json']);
+  const settings = parts[0].body;
+  assert.equal(settings.kind, 'settings');
+  assert.equal(settings.schema_version, 2);
+  assert.equal(settings.current_program_id, doc.current_program_id);
+  assert.deepEqual(settings.programs.map((p) => p.name), ['One', 'Two']);
+  // Per-device preferences (table vs day-by-day view) are NOT data:
+  // they stay in localStorage and must never land in settings.json.
+  assert.ok(!Object.keys(settings).some((k) => /view|theme|lang/i.test(k)));
+  const [id1] = [doc.programs[0].id];
+  const routine = parts.find((p) => p.key === `routine:${id1}`).body;
+  const day = parts.find((p) => p.key === `day:${id1}`).body;
+  assert.ok(!('done' in routine.routine)); // done marks moved out of the routine part
+  assert.deepEqual(day.done, ['0::A']);
+  // A routine without a done key records done: null, so assembly does
+  // not invent the key.
+  const gapDoc = normaliseDoc({ programs: [{ name: 'G', mode: 'gap', pinned_routine: { date: '2026-12-02', items: [] } }] });
+  const gapDay = splitDoc(gapDoc).find((p) => p.key.startsWith('day:')).body;
+  assert.equal(gapDay.done, null);
+  const back = assembleDoc(new Map(splitDoc(gapDoc).map((p) => [p.key, p.body])));
+  assert.ok(!('done' in back.programs[0].pinned_routine));
+});
+
+check('parts: missing parts degrade to empty defaults', () => {
+  const empty = assembleDoc(new Map());
+  assert.deepEqual(empty.programs, []);
+  const settingsOnly = new Map([['settings', { kind: 'settings', schema_version: 2, current_program_id: 'x', programs: [{ id: 'x', name: 'X', order_index: 0 }] }]]);
+  const doc = assembleDoc(settingsOnly);
+  assert.equal(doc.programs.length, 1);
+  assert.deepEqual(doc.programs[0].pieces, []);
+  assert.equal(doc.programs[0].pinned_routine, null);
+});
+
+// Local adapter: a v1 single-key document migrates to v2 part keys on
+// load, and a tick-sized change afterwards rewrites exactly one key.
+// (Awaits first, assertions in one sync check — check() is synchronous.)
+{
+  const store = new Map();
+  const writes = [];
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { writes.push(k); store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); },
+    key: (i) => [...store.keys()][i] ?? null,
+    get length() { return store.size; },
+  };
+  const { createLocalAdapter } = await import('../js/adapters/local.js');
+  const docIn = normaliseDoc({ programs: [{ name: 'Solo', pieces: [{ title: 'A' }, { title: 'B' }] }] });
+  store.set('practiae-gdrive:v1', JSON.stringify(docIn));
+  const adapter = createLocalAdapter();
+  const loaded = await adapter.load();
+  writes.length = 0;
+  loaded.programs[0].selected_day = 1; // a day switch: the day part only
+  await adapter.save(loaded);
+  const reloaded = await createLocalAdapter().load();
+  check('local adapter: v1 migration + per-part saves', () => {
+    assert.equal(loaded.programs[0].name, 'Solo');
+    assert.ok(store.has('practiae-gdrive:v2:settings'));
+    assert.ok(store.has(`practiae-gdrive:v2:pieces:${docIn.programs[0].id}`));
+    assert.ok(store.has('practiae-gdrive:v1')); // v1 key kept as backup
+    assert.deepEqual(writes, [`practiae-gdrive:v2:day:${docIn.programs[0].id}`]);
+    assert.equal(reloaded.programs[0].selected_day, 1);
+  });
+  delete globalThis.localStorage;
+}
 
 // Durations display as m:ss, as in the Flask routine table — never a raw
 // float ("2.3333333333333335"). Seconds truncate, as the Flask template does.

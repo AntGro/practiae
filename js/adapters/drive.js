@@ -1,32 +1,48 @@
-// Google Drive adapter — single-file, front-only, like DeLaClaw's drive
-// adapter but simplified: Practiae's whole document is ONE file,
-// `practiae.json`, in a `Practiae/` (prod) or `PractiaeDev/` (localhost)
-// folder. No server, no client secret: a direct OAuth 2.0 implicit
-// redirect for sign-in, `drive.file` scope only (the app can only see
-// files it created).
+// Google Drive adapter — front-only, `drive.file` scope only (the app
+// can only see files it created), direct OAuth 2.0 implicit redirect
+// for sign-in, no server, no client secret.
 //
-// Flow: find-or-create folder -> find-or-create practiae.json -> download
-// on boot -> debounced upload (2s) on every mutation -> poll every 30s
-// for remote changes (md5). Before overwriting, re-read the file's md5:
-// if it changed since our last read/write, download and compare — the
-// same content (another tab saved the identical doc, or our own save
-// raced the check) is adopted, not a conflict; only a genuinely
-// different remote doc refuses the save instead of being silently
-// overwritten. After every upload the md5 is re-read from the server:
-// the upload response does not reliably carry md5Checksum, and trusting
-// it once made every second save "conflict" with the app's own first
-// save. (DeLaClaw learned ETags are not returned in practice for Drive
-// files, so md5 is the pre-check here, as in its extension contracts.)
+// Storage (schema v2): the document is split into parts (js/parts.js)
+// inside a `Practiae/` (prod) or `PractiaeDev/` (localhost) folder:
+// settings.json at the root, one subfolder per program (named by the
+// program id) holding program.json / pieces.json / routine.json /
+// day_to_day.json. A save uploads only the parts whose content
+// changed — ticking a piece moves the ~100-byte day_to_day.json, not
+// the ~91 KB whole document v1 re-uploaded every time. settings.json
+// is written last: it is the commit point a load reads first.
+//
+// A v1 `practiae.json` is migrated on load: parts are written from it,
+// then it is renamed `practiae.backup-v1.json`. If the migration fails
+// mid-way, the session falls back to the legacy single-file path and
+// the next load retries — the user's data is never held hostage to a
+// half-finished migration.
+//
+// Conflict rule, per part (unchanged from v1): before overwriting,
+// compare the remote md5 with the md5 as last read/written; if it
+// moved, download — identical content (another tab saved the same
+// thing, or our own save raced the check) is adopted, only a genuinely
+// different remote part refuses the save. After every upload the md5
+// is re-read from the server: the upload response does not reliably
+// carry md5Checksum, and trusting it once made every second save
+// "conflict" with the app's own first save.
+//
+// Poll: one file listing every 30 s (drive.file scope sees this OAuth
+// client's files, so the listing is filtered to the Practiae subtree);
+// only parts whose md5 moved are downloaded, then the document is
+// reassembled and handed to the app.
 //
 // Token: in-memory + sessionStorage (survives refresh within its ~1h
-// lifetime), never in the data file, never in localStorage.
+// lifetime), never in the data files, never in localStorage.
 
 import { DRIVE_SCOPE, DATA_FILE_NAME, driveFolderName } from '../config.js';
+import { splitDoc, assembleDoc, partJson, partKey, partFileName, PART_FILES, SETTINGS_FILE, LEGACY_BACKUP_NAME } from '../parts.js';
+import { normaliseDoc } from '../store.js';
 import { t } from '../prefs.js';
 
 const TOKEN_KEY = 'practiae_drive_token';
 const DEBOUNCE_MS = 2000;
 const POLL_MS = 30000;
+const FOLDER_MIME = 'application/vnd.google-apps.folder';
 
 let cachedToken = null;
 let tokenExpiry = 0;
@@ -156,83 +172,201 @@ async function driveFetch(token, url, opts = {}) {
 }
 
 async function findOrCreateFolder(token, name) {
-  const q = encodeURIComponent(`name='${name.replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const q = encodeURIComponent(`name='${name.replace(/'/g, "\\'")}' and mimeType='${FOLDER_MIME}' and trashed=false`);
   const list = await (await driveFetch(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`)).json();
   if (list.files?.length) return list.files[0].id;
   const created = await (await driveFetch(token, 'https://www.googleapis.com/drive/v3/files', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' }),
+    body: JSON.stringify({ name, mimeType: FOLDER_MIME }),
   })).json();
   return created.id;
 }
 
-async function fileMeta(token, folderId) {
-  const q = encodeURIComponent(`name='${DATA_FILE_NAME}' and '${folderId}' in parents and trashed=false`);
-  const list = await (await driveFetch(token,
-    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,md5Checksum,modifiedTime)`)).json();
-  return list.files?.[0] || null;
+async function listFiles(token, q) {
+  const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,mimeType,md5Checksum,parents)&pageSize=1000`;
+  const list = await (await driveFetch(token, url)).json();
+  return list.files || [];
+}
+
+async function downloadJson(token, fileId) {
+  const res = await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
+  return res.json();
+}
+
+async function readMd5(token, fileId) {
+  try {
+    const meta = await (await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${fileId}?fields=md5Checksum`)).json();
+    return meta.md5Checksum || null;
+  } catch { return null; }
 }
 
 export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
-  let folderId = null;
-  let fileId = null;
-  let lastMd5 = null;
-  let lastDocJson = null; // the doc body as last read or written by us
+  let rootId = null;
+  let legacy = null;       // { id, md5, json } — the v1 practiae.json, while it rules
+  let legacyMode = false;  // migration failed at load: legacy path for this session
+  const partState = new Map();   // part key -> { fileId, folderId, md5, json }
+  const partBodies = new Map();  // part key -> body, as last read or written
+  const folderIds = new Map();   // program id -> Drive folder id
   let saveTimer = null;
   let pollTimer = null;
   let pendingDoc = null;
   let saveInFlight = false;
   let destroyed = false;
 
-  async function ensureFile(token) {
-    if (!folderId) folderId = await findOrCreateFolder(token, driveFolderName());
-    if (!fileId) {
-      const meta = await fileMeta(token, folderId);
-      if (meta) { fileId = meta.id; lastMd5 = meta.md5Checksum || null; }
-    }
-    return fileId;
+  async function ensureRoot(token) {
+    if (!rootId) rootId = await findOrCreateFolder(token, driveFolderName());
+    return rootId;
   }
 
-  async function upload(token, doc) {
+  // The whole Practiae subtree (root children + program folders'
+  // children). drive.file scope also sees OTHER apps' files created
+  // under the same OAuth client — everything outside the subtree is
+  // filtered out here and never touched.
+  async function listTree(token) {
+    const all = await listFiles(token, 'trashed=false');
+    const rootChildren = all.filter((f) => f.parents?.includes(rootId));
+    const folders = rootChildren.filter((f) => f.mimeType === FOLDER_MIME);
+    const folderIdSet = new Set(folders.map((f) => f.id));
+    const inPrograms = all.filter((f) => f.parents?.some((p) => folderIdSet.has(p)));
+    return { rootChildren, folders, files: [...rootChildren.filter((f) => f.mimeType !== FOLDER_MIME), ...inPrograms] };
+  }
+
+  function setPart(key, file, body) {
+    partState.set(key, { fileId: file.id, folderId: file.parents?.[0] || null, md5: file.md5Checksum || null, json: partJson(body) });
+    partBodies.set(key, body);
+  }
+
+  async function ensureProgramFolder(token, programId) {
+    if (folderIds.has(programId)) return folderIds.get(programId);
+    const created = await (await driveFetch(token, 'https://www.googleapis.com/drive/v3/files', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: programId, mimeType: FOLDER_MIME, parents: [rootId] }),
+    })).json();
+    folderIds.set(programId, created.id);
+    return created.id;
+  }
+
+  async function uploadPart(token, part) {
+    const folderId = part.programId ? await ensureProgramFolder(token, part.programId) : rootId;
+    const json = partJson(part.body);
+    const st = partState.get(part.key);
+    let fileId = st?.fileId || null;
+    if (fileId) {
+      await driveFetch(token, `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`,
+        { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: json });
+    } else {
+      const metadata = { name: part.name, mimeType: 'application/json', parents: [folderId] };
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+      form.append('file', new Blob([json], { type: 'application/json' }));
+      const created = await (await driveFetch(token,
+        'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+        { method: 'POST', body: form })).json();
+      fileId = created.id;
+    }
+    // The upload response does not reliably carry md5Checksum: re-read
+    // it, so the next save's pre-check compares against the file as it
+    // now is, not as it was before this save.
+    const md5 = await readMd5(token, fileId);
+    partState.set(part.key, { fileId, folderId, md5, json });
+    partBodies.set(part.key, part.body);
+  }
+
+  // Save the parts that changed (settings last — the commit point),
+  // trashing the folders of programs that no longer exist.
+  async function saveParts(token, doc) {
+    const parts = splitDoc(doc);
+    const newIds = new Set((doc.programs || []).map((p) => p.id));
+    for (const id of [...folderIds.keys()]) {
+      if (newIds.has(id)) continue;
+      try {
+        await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${folderIds.get(id)}`,
+          { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
+      } catch { /* a failed trash is retried by the next save's listing */ }
+      folderIds.delete(id);
+      for (const kind of PART_FILES) { partState.delete(partKey[kind](id)); partBodies.delete(partKey[kind](id)); }
+    }
+    const changed = parts.filter((part) => partState.get(part.key)?.json !== partJson(part.body));
+    if (!changed.length) return;
+    // One fresh listing gives every part's current md5 for the
+    // conflict pre-check.
+    const tree = await listTree(token);
+    const remoteById = new Map(tree.files.map((f) => [f.id, f]));
+    const ordered = [...changed.filter((p) => p.key !== partKey.settings()),
+      ...changed.filter((p) => p.key === partKey.settings())];
+    for (const part of ordered) {
+      const st = partState.get(part.key);
+      if (st?.fileId) {
+        const remote = remoteById.get(st.fileId);
+        if (!remote) { partState.delete(part.key); } // vanished remotely: recreate below
+        else if (st.md5 && remote.md5Checksum && remote.md5Checksum !== st.md5) {
+          // Changed since our last read/write. Identical content (or
+          // exactly what we are about to write) is adopted, not a
+          // conflict; only a genuinely different remote part refuses.
+          const remoteBody = await downloadJson(token, st.fileId);
+          if (partJson(remoteBody) === partJson(part.body)) {
+            partState.set(part.key, { ...st, md5: remote.md5Checksum, json: partJson(part.body) });
+            partBodies.set(part.key, part.body);
+            continue;
+          }
+          if (partJson(remoteBody) !== st.json) throw new Error(t('driveConflict'));
+          st.md5 = remote.md5Checksum;
+        }
+      }
+      await uploadPart(token, part);
+    }
+  }
+
+  // The v1 single-file path, kept for sessions whose migration failed
+  // (and retried at the next load, never mid-session).
+  async function legacyUpload(token, doc) {
     const body = JSON.stringify(doc, null, 2);
-    if (!fileId) {
-      const metadata = { name: DATA_FILE_NAME, mimeType: 'application/json', parents: [folderId] };
+    if (!legacy) {
+      const metadata = { name: DATA_FILE_NAME, mimeType: 'application/json', parents: [rootId] };
       const form = new FormData();
       form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
       form.append('file', new Blob([body], { type: 'application/json' }));
       const created = await (await driveFetch(token,
         'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
         { method: 'POST', body: form })).json();
-      fileId = created.id;
-      // The upload response does not reliably carry md5Checksum:
-      // re-read the metadata so the next save's pre-check compares
-      // against the file as it now is, not as it was before this save.
-      const after = await fileMeta(token, folderId);
-      lastMd5 = after?.md5Checksum || created.md5Checksum || null;
-      lastDocJson = body;
+      legacy = { id: created.id, md5: await readMd5(token, created.id), json: body };
       return;
     }
-    // md5 pre-check: refuse to overwrite a remote change we have not seen.
-    const meta = await fileMeta(token, folderId);
-    if (meta && lastMd5 && meta.md5Checksum && meta.md5Checksum !== lastMd5 && meta.id === fileId) {
-      // The file changed since our last read/write. If what is there
-      // now is the content we already hold — another tab saved the
-      // identical doc, or our own previous save raced this check —
-      // it is not a conflict: adopt the new md5 and proceed.
+    const tree = await listTree(token);
+    const remote = tree.files.find((f) => f.id === legacy.id);
+    if (remote && legacy.md5 && remote.md5Checksum && remote.md5Checksum !== legacy.md5) {
       let same = false;
-      try {
-        const res = await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
-        same = JSON.stringify(await res.json(), null, 2) === lastDocJson;
-      } catch {}
+      try { same = JSON.stringify(await downloadJson(token, legacy.id), null, 2) === legacy.json; } catch {}
       if (!same) throw new Error(t('driveConflict'));
-      lastMd5 = meta.md5Checksum;
+      legacy.md5 = remote.md5Checksum;
     }
-    await driveFetch(token,
-      `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`,
+    await driveFetch(token, `https://www.googleapis.com/upload/drive/v3/files/${legacy.id}?uploadType=media`,
       { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
-    const after = await fileMeta(token, folderId);
-    lastMd5 = after?.md5Checksum || lastMd5;
-    lastDocJson = body;
+    legacy.md5 = await readMd5(token, legacy.id) || legacy.md5;
+    legacy.json = body;
+  }
+
+  async function saveNow(token, doc) {
+    if (legacyMode) return legacyUpload(token, doc);
+    return saveParts(token, doc);
+  }
+
+  // Read every part listed by settings.json into partState/partBodies.
+  async function loadParts(token, tree, settingsFile) {
+    const settingsBody = await downloadJson(token, settingsFile.id);
+    setPart(partKey.settings(), settingsFile, settingsBody);
+    const downloads = [];
+    for (const entry of settingsBody.programs || []) {
+      const folder = tree.folders.find((f) => f.name === entry.id);
+      if (!folder) continue;
+      folderIds.set(entry.id, folder.id);
+      for (const kind of PART_FILES) {
+        const file = tree.files.find((f) => f.name === partFileName(kind) && f.parents?.includes(folder.id));
+        if (file) downloads.push(downloadJson(token, file.id).then((body) => setPart(partKey[kind](entry.id), file, body)));
+      }
+    }
+    await Promise.all(downloads);
+    return assembleDoc(partBodies);
   }
 
   function scheduleSave(doc) {
@@ -247,8 +381,8 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
         // Non-interactive: a save must never redirect the page away to
         // re-sign-in; an expired token fails the save visibly instead.
         const token = await getDriveToken(clientId, false);
-        await ensureFile(token);
-        await upload(token, docToSave);
+        await ensureRoot(token);
+        await saveNow(token, docToSave);
         onStatus?.({ state: 'saved', detail: t('statusSavedToDrive') });
       } catch (err) {
         pendingDoc = docToSave;
@@ -257,27 +391,68 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
     }, DEBOUNCE_MS);
   }
 
+  async function refreshPart(token, tree, key, file) {
+    const st = partState.get(key);
+    if (!file) { partState.delete(key); partBodies.delete(key); return; }
+    if (st && st.fileId === file.id && st.md5 && file.md5Checksum === st.md5) return;
+    const body = await downloadJson(token, file.id);
+    setPart(key, file, body);
+  }
+
   function startPolling() {
     clearInterval(pollTimer);
     pollTimer = setInterval(async () => {
       // Skip only while a save is actually in flight. A doc left pending
       // by a FAILED save must not block polling: the poll is what
-      // refreshes lastMd5 and adopts the remote version, so blocking it
-      // deadlocked every later save into the same conflict.
-      if (destroyed || !fileId || saveInFlight) return;
+      // refreshes the md5 baselines and adopts the remote version, so
+      // blocking it deadlocked every later save into the same conflict.
+      if (destroyed || !rootId || saveInFlight) return;
       try {
         const token = await getDriveToken(clientId, false);
-        const meta = await fileMeta(token, folderId);
-        if (meta && lastMd5 && meta.md5Checksum && meta.md5Checksum !== lastMd5) {
-          lastMd5 = meta.md5Checksum;
-          const res = await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
-          const remote = await res.json();
-          // The app adopts the remote doc as its new base; a stale
-          // pending save of the pre-adoption doc must not overwrite it.
-          pendingDoc = null;
-          lastDocJson = JSON.stringify(remote, null, 2);
-          onRemoteChange?.(remote);
+        if (legacyMode) {
+          if (!legacy) return;
+          const tree = await listTree(token);
+          const remote = tree.files.find((f) => f.id === legacy.id);
+          if (remote && legacy.md5 && remote.md5Checksum && remote.md5Checksum !== legacy.md5) {
+            legacy.md5 = remote.md5Checksum;
+            const doc = await downloadJson(token, legacy.id);
+            legacy.json = JSON.stringify(doc, null, 2);
+            pendingDoc = null;
+            onRemoteChange?.(doc);
+          }
+          return;
         }
+        if (!partState.size) return;
+        const tree = await listTree(token);
+        const remoteById = new Map(tree.files.map((f) => [f.id, f]));
+        let changed = false;
+        for (const st of partState.values()) {
+          const remote = remoteById.get(st.fileId);
+          if (!remote || (st.md5 && remote.md5Checksum !== st.md5)) { changed = true; break; }
+        }
+        if (!changed) return;
+        // Settings first: it names the programs whose parts follow.
+        const settingsFile = tree.files.find((f) => f.name === SETTINGS_FILE && f.parents?.includes(rootId));
+        await refreshPart(token, tree, partKey.settings(), settingsFile);
+        const ids = (partBodies.get(partKey.settings())?.programs || []).map((e) => e.id);
+        for (const id of [...folderIds.keys()]) {
+          if (!ids.includes(id)) {
+            folderIds.delete(id);
+            for (const kind of PART_FILES) { partState.delete(partKey[kind](id)); partBodies.delete(partKey[kind](id)); }
+          }
+        }
+        for (const id of ids) {
+          const folder = tree.folders.find((f) => f.name === id);
+          if (folder) folderIds.set(id, folder.id);
+          for (const kind of PART_FILES) {
+            const file = folder ? tree.files.find((f) => f.name === partFileName(kind) && f.parents?.includes(folder.id)) : null;
+            await refreshPart(token, tree, partKey[kind](id), file);
+          }
+        }
+        // The app adopts the remote doc as its new base; a stale
+        // pending save of the pre-adoption doc must not overwrite it.
+        pendingDoc = null;
+        onRemoteChange?.(assembleDoc(partBodies));
       } catch { /* poll failures are silent; next poll retries */ }
     }, POLL_MS);
   }
@@ -287,31 +462,65 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
     label: 'Google Drive',
     async load() {
       const token = await getDriveToken(clientId, true);
-      await ensureFile(token);
-      if (!fileId) return null;
-      const res = await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
-      const doc = await res.json();
-      lastDocJson = JSON.stringify(doc, null, 2);
-      startPolling();
-      return doc;
+      await ensureRoot(token);
+      const tree = await listTree(token);
+      const settingsFile = tree.files.find((f) => f.name === SETTINGS_FILE);
+      if (settingsFile) {
+        const doc = await loadParts(token, tree, settingsFile);
+        startPolling();
+        return doc;
+      }
+      const legacyFile = tree.files.find((f) => f.name === DATA_FILE_NAME);
+      if (legacyFile) {
+        // Normalise BEFORE migrating: the v1 file is whatever the old
+        // app wrote (or, in the worst case, a hand-placed Flask export)
+        // and splitDoc must see the canonical document shape.
+        const doc = normaliseDoc(await downloadJson(token, legacyFile.id));
+        legacy = { id: legacyFile.id, md5: legacyFile.md5Checksum || null, json: JSON.stringify(doc, null, 2) };
+        try {
+          // Migrate: write every part (settings last, the commit
+          // point), then rename the v1 file as the backup. Any failure
+          // leaves the legacy file in charge for this session.
+          const parts = splitDoc(doc);
+          const ordered = [...parts.filter((p) => p.key !== partKey.settings()),
+            ...parts.filter((p) => p.key === partKey.settings())];
+          for (const part of ordered) await uploadPart(token, part);
+          await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${legacy.id}`, {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: LEGACY_BACKUP_NAME }),
+          });
+          legacy = null;
+        } catch { legacyMode = true; }
+        startPolling();
+        return doc;
+      }
+      return null;
     },
     async save(doc) { scheduleSave(doc); },
     async flush(doc) {
       clearTimeout(saveTimer);
       pendingDoc = null;
       const token = await getDriveToken(clientId, true);
-      await ensureFile(token);
-      await upload(token, doc);
+      await ensureRoot(token);
+      await saveNow(token, doc);
     },
-    async status() { return { ok: !!cachedToken, detail: fileId ? t('driveFileStatus', { folder: driveFolderName() }) : t('driveNoFile') }; },
-    // Delete my data (Settings): trash the Drive file itself, not just
-    // the local copy. No file yet -> nothing to delete.
+    async status() { return { ok: !!cachedToken, detail: partState.size || legacy ? t('driveFileStatus', { folder: driveFolderName() }) : t('driveNoFile') }; },
+    // Delete my data (Settings): delete the whole Practiae subtree —
+    // every part file, the legacy file and its backup, the program
+    // folders and the root folder itself.
     async deleteData() {
       const token = await getDriveToken(clientId, true);
-      await ensureFile(token);
-      if (!fileId) return;
-      await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${fileId}`, { method: 'DELETE' });
-      fileId = null; lastMd5 = null; lastDocJson = null;
+      await ensureRoot(token);
+      const tree = await listTree(token);
+      for (const f of tree.files) {
+        await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${f.id}`, { method: 'DELETE' });
+      }
+      for (const f of tree.folders) {
+        await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${f.id}`, { method: 'DELETE' });
+      }
+      await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${rootId}`, { method: 'DELETE' });
+      rootId = null; legacy = null; legacyMode = false;
+      partState.clear(); partBodies.clear(); folderIds.clear();
     },
     destroy() { destroyed = true; clearTimeout(saveTimer); clearInterval(pollTimer); },
   };

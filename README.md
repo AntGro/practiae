@@ -44,16 +44,25 @@ or Drive. `index.html?demo=1` does the same thing.
 
 ## Google Drive mode
 
-Click **Google Drive** in the header. That signs in with Google Identity
-Services (`drive.file` scope only — the app can only see files it created)
-and stores the whole document as one file, `practiae.json`, in a Drive
-folder named `PractiaeDev` on localhost / `Practiae` on practiae.com.
+Click **Google Drive** in the header. That signs in with a direct OAuth
+redirect (`drive.file` scope only — the app can only see files it created)
+and stores the document split into small files in a Drive folder named
+`PractiaeDev` on localhost / `Practiae` on practiae.com: `settings.json`
+at the root (schema version, program list, current program) and one
+subfolder per program holding `program.json`, `pieces.json`,
+`routine.json` and `day_to_day.json` (selected day, done marks, play
+log). A v1 single `practiae.json` is migrated automatically on first
+load and kept as `practiae.backup-v1.json`.
 
-- Saves are debounced 2s after the last change.
-- Before overwriting, the file's md5 is re-checked: if it changed in Drive
-  since it was last read (another tab/device), the save is refused with a
-  conflict instead of overwriting.
-- Drive is polled every 30s; a remote change reloads the document.
+- Saves are debounced 2s after the last change, and only the parts that
+  changed are uploaded — ticking a piece saves the tiny `day_to_day.json`,
+  not the whole document.
+- Before overwriting a part, its md5 is re-checked: if it changed in Drive
+  since it was last read (another tab/device), identical content is
+  adopted and only a genuinely different part is refused with a conflict
+  instead of being overwritten.
+- Drive is polled every 30s; parts that changed remotely are downloaded
+  and the document is reloaded.
 - The token lives in `sessionStorage` only.
 
 Default OAuth client id is DeLaClaw's. It works only if the current origin
