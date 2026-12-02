@@ -129,11 +129,12 @@ textarea { width: 100%; }
    app: one column per day, total on top, tooltip on segment hover. */
 .tag-dist-chart { display: flex; align-items: flex-end; gap: 6px; min-height: 180px; padding-top: 8px; }
 .tag-dist-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
-.tag-dist-bar-wrapper { width: 100%; display: flex; flex-direction: column; justify-content: flex-end; position: relative; }
-.tag-dist-segment { width: 100%; min-height: 0; border-radius: 2px; position: relative; }
-.tag-dist-segment:first-child { border-radius: 4px 4px 2px 2px; }
-.tag-dist-segment:last-child { border-radius: 2px 2px 4px 4px; }
+.tag-dist-bar-wrapper { width: 100%; display: flex; flex-direction: column; justify-content: flex-end; position: relative; border-bottom: 2px solid var(--border); }
+.tag-dist-segment { width: 100%; min-height: 0; border-radius: 0; position: relative; }
+.tag-dist-segment:first-child { border-radius: 4px 4px 0 0; }
+.tag-dist-segment:last-child { border-radius: 0 0 4px 4px; }
 .tag-dist-segment:only-child { border-radius: 4px; }
+.tag-dist-segment-value { display: flex; align-items: center; justify-content: center; height: 100%; font-size: .68rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; }
 .tag-dist-col-label { font-size: .75rem; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .tag-dist-col-total { font-size: .7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tag-dist-segment-tooltip { display: none; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
@@ -265,6 +266,33 @@ body.demo #settings-dialog .drive-only { display: none; }
    same data-actions, so one delegated handler serves both. */
 .pieces-cards, .routine-mobile, .mobile-bar { display: none; }
 .view-toggle { display: none; } /* phone-only: Pieces / Routine switch */
+/* Segmented buttons, shared by the phone view toggle and the desktop
+   routine view switch. */
+.view-toggle-btn { min-height: 44px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; padding: .4rem .9rem; }
+.view-toggle-btn:first-child { border-radius: 999px 0 0 999px; }
+.view-toggle-btn:last-child { border-radius: 0 999px 999px 0; }
+.view-toggle-btn + .view-toggle-btn { border-left: 0; }
+.view-toggle-btn[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* Day-by-day routine view (chips + one day's list): the phone's routine
+   view, and the desktop's too when its switch selects it. */
+.day-nav { display: flex; gap: .5rem; align-items: flex-start; margin: .5rem 0; }
+.day-nav > .btn { flex-shrink: 0; min-width: 44px; }
+.day-chips { display: flex; gap: .35rem; overflow-x: auto; flex: 1; padding-bottom: .25rem; }
+.day-chip { flex-shrink: 0; min-height: 44px; padding: .4rem .7rem; border: 1px solid var(--border);
+  border-radius: 999px; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
+.day-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.day-list { list-style: none; padding: 0; margin: .5rem 0; }
+.day-list li { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .7rem .85rem; margin-bottom: .5rem; cursor: pointer; box-shadow: 0 1px 3px var(--shadow-color); }
+.day-list li .day-tick { display: inline-block; width: 1.4em; color: var(--accent); font-weight: 700; }
+.day-list li.done .day-label { color: var(--muted); text-decoration: line-through; }
+/* Desktop routine view switch (Table / Day by day): hidden on the phone,
+   whose routine view is already the day view. */
+.routine-view-switch { display: none; }
+@media (min-width: 801px) {
+  .routine-view-switch { display: flex; margin: .25rem 0 .75rem; }
+  body.routine-view-day #routine-box { display: none; }
+  body.routine-view-day .routine-mobile { display: block; max-width: 780px; }
+}
 #search-pieces { flex: 1 1 180px; min-width: 140px; }
 @media (max-width: 800px) {
   body { padding-bottom: 4.5rem; }
@@ -277,11 +305,7 @@ body.demo #settings-dialog .drive-only { display: none; }
   /* View toggle: Pieces (edit) vs Routine (day view). Sticky so it stays
      in reach while scrolling; the two views swap via a body class. */
   .view-toggle { display: flex; position: sticky; top: 0; z-index: 10; background: var(--bg); padding: .5rem 0; }
-  .view-toggle-btn { flex: 1; min-height: 44px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
-  .view-toggle-btn:first-child { border-radius: 999px 0 0 999px; }
-  .view-toggle-btn:last-child { border-radius: 0 999px 999px 0; }
-  .view-toggle-btn + .view-toggle-btn { border-left: 0; }
-  .view-toggle-btn[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .view-toggle .view-toggle-btn { flex: 1; }
   #routine-view { display: none; }
   body.mobile-view-routine #routine-view { display: block; }
   body.mobile-view-routine #pieces-view { display: none; }
@@ -313,16 +337,6 @@ body.demo #settings-dialog .drive-only { display: none; }
   /* Routine: one day at a time, table out. */
   #routine-box { display: none; }
   .routine-mobile { display: block; }
-  .day-nav { display: flex; gap: .5rem; align-items: flex-start; margin: .5rem 0; }
-  .day-nav > .btn { flex-shrink: 0; min-width: 44px; }
-  .day-chips { display: flex; gap: .35rem; overflow-x: auto; flex: 1; padding-bottom: .25rem; }
-  .day-chip { flex-shrink: 0; min-height: 44px; padding: .4rem .7rem; border: 1px solid var(--border);
-    border-radius: 999px; background: var(--surface); color: var(--text); }
-  .day-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .day-list { list-style: none; padding: 0; margin: .5rem 0; }
-  .day-list li { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .7rem .85rem; margin-bottom: .5rem; cursor: pointer; box-shadow: 0 1px 3px var(--shadow-color); }
-  .day-list li .day-tick { display: inline-block; width: 1.4em; color: var(--accent); font-weight: 700; }
-  .day-list li.done .day-label { color: var(--muted); text-decoration: line-through; }
   /* The Generate button lives in the sticky bar on mobile. */
   .program .row [data-action="generate"] { display: none; }
   /* Sticky bottom bar: Generate is always in reach, with the live count. */

@@ -36,6 +36,11 @@ try {
   check('welcome: 4 live stat cards', (await welcome.locator('.welcome-stat-card').count()) === 4);
   check('welcome: tag chart rendered from the seed program',
     (await welcome.locator('#welcome-chart .tag-dist-col').count()) === 16);
+  check('welcome: legend lists all 27 tags with cycle totals, largest first',
+    (await welcome.locator('#welcome-chart .legend-item').count()) === 27 &&
+    (await welcome.locator('#welcome-chart .legend-item').first().textContent())?.includes('Chap. V.'));
+  check('welcome: tall chart segments show their value inside',
+    (await welcome.locator('#welcome-chart .tag-dist-segment-value').count()) > 0);
   check('welcome: no emoji in the page', !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(await welcome.content()));
   await welcome.click('.choice-card[href="demo.html"]');
   await welcome.waitForSelector('#pieces-body tr', { timeout: 10000 });
@@ -186,6 +191,9 @@ try {
   }, { timeout: 5000 });
   check('Generate scrolls to the routine', true);
   check('tag chart rendered (vertical bars, one column per day)', (await page.locator('#tag-chart .tag-dist-col').count()) === 8);
+  check('tag chart legend lists all 27 tags with cycle totals',
+    (await page.locator('#tag-chart .legend-item').count()) === 27 &&
+    (await page.locator('#tag-chart .tag-dist-segment-value').count()) > 0);
   check('tag chart totals are pieces per day',
     /^\d+$/.test((await page.locator('#tag-chart .tag-dist-col-total').first().textContent())?.trim() || ''));
   // Pieces/Duration toggle (Flask feature).
@@ -194,6 +202,30 @@ try {
   check('tag chart Duration view shows minutes',
     /min$/.test((await page.locator('#tag-chart .tag-dist-col-total').first().textContent())?.trim() || ''));
   await page.uncheck('#tag-dist-mode');
+  // Desktop day-by-day view: the Table/Day-by-day switch shows the same
+  // day view the phone uses, and the selected day is saved in the
+  // document (it must survive a reload — that's what makes it reach
+  // other devices through Drive).
+  check('desktop: routine view switch is visible', await page.locator('.routine-view-switch').isVisible());
+  await page.click('.routine-view-btn[data-view="day"]');
+  await page.waitForSelector('#routine-mobile .day-chip', { timeout: 5000 });
+  check('desktop: day view replaces the table',
+    (await page.locator('#routine-mobile').isVisible()) &&
+    !(await page.locator('#routine-box').isVisible()) &&
+    (await page.locator('#routine-mobile .day-chip').count()) === 8);
+  await page.locator('#routine-mobile .day-chip[data-day="2"]').click();
+  await page.waitForTimeout(300);
+  check('desktop: day 3 becomes the active chip',
+    (await page.locator('#routine-mobile .day-chip.active').textContent()) === 'Jour 3');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('#routine-mobile .day-chip', { timeout: 10000 });
+  check('desktop: selected day survives reload (saved in the document)',
+    (await page.locator('#routine-mobile .day-chip.active').textContent()) === 'Jour 3' &&
+    (await page.locator('#routine-mobile').isVisible()));
+  await page.click('.routine-view-btn[data-view="table"]');
+  await page.waitForSelector('.routine-table', { timeout: 5000 });
+  check('desktop: switching back restores the table',
+    (await page.locator('#routine-box').isVisible()) && !(await page.locator('#routine-mobile').isVisible()));
   // Balance-by Duration: switching the setting and regenerating still
   // produces a routine (the optimizer's duration mode runs in-page).
   await page.selectOption('#balance-by', 'duration');
