@@ -273,6 +273,9 @@ function renderRoutine() {
   }
   const r = p.pinned_routine;
   const isGap = p.mode === 'gap';
+  // Pieces by their routine label: the views style title/composer from
+  // the piece's real fields and show its duration, not label text alone.
+  const pieceByLabel = new Map(p.pieces.map((pc) => [pieceLabel(pc), pc]));
   const today = todayStr();
   // Gap mode: an item is done iff the play log has it for today (the log
   // is the record). Frequency mode reads the marks stored on the pinned
@@ -286,7 +289,7 @@ function renderRoutine() {
   const isDone = (item) => isGap
     ? (item.id ? playedToday.has(item.id) : false)
     : freqDone.has(doneKey(day, item.label));
-  const items = r.data.map((row, rIdx) => ({ label: row[day], id: r.ids?.[rIdx]?.[day] || null, n: r.indices[rIdx] || '' })).filter((x) => x.label);
+  const items = r.data.map((row, rIdx) => ({ label: row[day], id: r.ids?.[rIdx]?.[day] || null, n: r.indices[rIdx] || '', dur: pieceByLabel.get(row[day])?.duration_min || 0 })).filter((x) => x.label);
   const doneCount = items.reduce((n, item) => n + (isDone(item) ? 1 : 0), 0);
   // Gap mode: a session generated on another day is stale — the user
   // practices today, so the session should be today's.
@@ -294,7 +297,21 @@ function renderRoutine() {
     ? `<p class="muted">${esc(t('staleSession', { date: formatDayLabel(r.date) }))}</p>` : '';
   const warningsHtml = isGap && r.warnings?.length
     ? r.warnings.map((w) => `<p class="muted">${esc(w)}</p>`).join('') : '';
-  const minutes = isGap && r.totalMinutes != null ? ` · ${r.totalMinutes} min` : '';
+  const freqMinutes = isGap ? 0 : items.reduce((s, it) => s + (it.dur || 0), 0);
+  const minutes = isGap
+    ? (r.totalMinutes != null ? ` · ${r.totalMinutes} min` : '')
+    : (freqMinutes > 0 ? ` · ${formatDuration(freqMinutes)}` : '');
+  // A piece label renders as a tag chip + title + a muted composer
+  // sub-line, from the piece's real fields (found by label) rather
+  // than by splitting the label text.
+  const labelHTML = (label) => {
+    const pc = pieceByLabel.get(label);
+    const m = /^(\[[^\]]*\])\s+(.*)$/.exec(label);
+    const chip = m ? `<span class="cell-tag">${esc(m[1])}</span> ` : '';
+    if (!pc?.title) return chip + esc(m ? m[2] : label);
+    const composer = pc.composer ? `<span class="piece-composer">${esc(pc.composer)}</span>` : '';
+    return `${chip}<span class="piece-title">${esc(pc.title)}</span>${composer}`;
+  };
   mob.innerHTML = `${staleNote}<div class="day-nav">
       <button class="btn" data-action="routine-day" data-day="${day - 1}" ${day === 0 ? 'disabled' : ''} aria-label="${esc(t('prevDayAria'))}">←</button>
       <div class="day-chips">${r.columns.map((c, i) => `<button class="day-chip ${i === day ? 'active' : ''}" data-action="routine-day" data-day="${i}">${esc(c)}</button>`).join('')}</div>
@@ -304,7 +321,7 @@ function renderRoutine() {
     ${warningsHtml}
     <ol class="day-list">${items.map((item) => {
       const done = isDone(item);
-      return `<li class="${done ? 'done' : ''}" data-action="routine-day-item" data-day="${day}" data-piece="${esc(item.label)}" data-piece-id="${esc(item.id || '')}"><span class="day-num">${esc(item.n)}</span><span class="day-tick" aria-hidden="true">${done ? '✓' : ''}</span><span class="day-label">${esc(item.label)}</span></li>`;
+      return `<li class="${done ? 'done' : ''}" data-action="routine-day-item" data-day="${day}" data-piece="${esc(item.label)}" data-piece-id="${esc(item.id || '')}"><span class="day-num">${esc(item.n)}</span><span class="day-tick" aria-hidden="true">${done ? '✓' : ''}</span><span class="day-label">${labelHTML(item.label)}</span>${item.dur ? `<span class="day-dur">${esc(formatDuration(item.dur))}</span>` : ''}</li>`;
     }).join('')}</ol>
     ${doneCount > 0 ? `<button class="btn small" data-action="routine-clear-done" data-day="${day}">${esc(t('untickAll'))}</button>` : ''}
     <p class="muted small">${esc(t('tapToMarkDone'))}</p>`;
@@ -327,15 +344,11 @@ function renderRoutine() {
   const footer = isGap
     ? `<p class="muted">${esc(maxRows === 1 ? t('routineFooterGapOne', { m: r.totalMinutes ?? 0, day: r.columns[0] || '' }) : t('routineFooterGapN', { n: maxRows, m: r.totalMinutes ?? 0, day: r.columns[0] || '' }))}</p>${warningsHtml}`
     : `<p class="muted">${esc(t('routineFooterFreq', { n: maxRows, pinned: p.is_routine_pinned ? t('yes') : t('no') }))}</p>`;
-  // A label's leading "[Tag]" prefix renders as a small chip, so the
-  // piece names read cleanly down each day column. The data-piece
-  // attribute keeps the full label — highlighting matches on it.
-  const cellHTML = (cell) => {
-    const m = /^(\[[^\]]*\])\s+(.*)$/.exec(cell);
-    return m ? `<span class="cell-tag">${esc(m[1])}</span> ${esc(m[2])}` : esc(cell);
-  };
+  // Cells render via labelHTML (chip + title + composer sub-line);
+  // the data-piece attribute keeps the full label — highlighting
+  // matches on it.
   box.innerHTML = `${staleNote}<table class="routine-table"><thead><tr><th></th>${r.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
-    <tbody>${r.data.map((row, i) => `<tr><th>${esc(r.indices[i] || '')}</th>${row.map((cell) => cell ? `<td data-piece="${esc(cell)}" data-action="routine-cell">${cellHTML(cell)}</td>` : '<td></td>').join('')}</tr>`).join('')}</tbody></table>
+    <tbody>${r.data.map((row, i) => `<tr><th>${esc(r.indices[i] || '')}</th>${row.map((cell) => cell ? `<td data-piece="${esc(cell)}" data-action="routine-cell">${labelHTML(cell)}</td>` : '<td></td>').join('')}</tr>`).join('')}</tbody></table>
     ${footer}`;
   const td = r.tag_distribution;
   if (td?.tags?.length) {
