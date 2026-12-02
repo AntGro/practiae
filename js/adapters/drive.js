@@ -1,8 +1,9 @@
 // Google Drive adapter — single-file, front-only, like DeLaClaw's drive
 // adapter but simplified: Practiae's whole document is ONE file,
 // `practiae.json`, in a `Practiae/` (prod) or `PractiaeDev/` (localhost)
-// folder. No server, no client secret: Google Identity Services token
-// client, `drive.file` scope only (the app can only see files it created).
+// folder. No server, no client secret: a direct OAuth 2.0 implicit
+// redirect for sign-in, `drive.file` scope only (the app can only see
+// files it created).
 //
 // Flow: find-or-create folder -> find-or-create practiae.json -> download
 // on boot -> debounced upload (2s) on every mutation -> poll every 30s
@@ -43,20 +44,8 @@ export function clearDriveToken() {
   try { sessionStorage.removeItem(TOKEN_KEY); } catch {}
 }
 
-function loadGis() {
-  if (window.google?.accounts?.oauth2) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = 'https://accounts.google.com/gsi/client';
-    s.async = true; s.defer = true;
-    s.onload = resolve;
-    s.onerror = () => reject(new Error(t('gisLoadFailed')));
-    document.head.appendChild(s);
-  });
-}
-
-// Turn a GIS failure into a message the user can act on. The origin hint
-// belongs only to origin errors — a blocked popup is not an origin
+// Turn a sign-in failure into a message the user can act on. The origin
+// hint belongs only to origin errors — a blocked popup is not an origin
 // problem, and "Save failed" never applies to a sign-in at all.
 export function signInErrorMessage(err) {
   const raw = String(err || '');
@@ -67,24 +56,39 @@ export function signInErrorMessage(err) {
   return t('signInFailedGeneric', { err: raw });
 }
 
-// --- Redirect-mode sign-in ---
-// Popup sign-in gets blocked in some browsers (popup_failed_to_open even
-// on a real click), so sign-in uses GIS redirect mode: requestAccessToken
-// navigates the whole page to Google, which returns to the app page with
-// the token in the URL fragment (#access_token=…). The redirect_uri must
-// be registered on the OAuth client for every app.html origin.
+// --- Sign-in: direct OAuth redirect, no GIS ---
+// GIS is not used for sign-in any more. Its popup flow gets blocked
+// (popup_failed_to_open even on a real click), and its redirect mode
+// was observed in the user's Chrome (2 Dec 2026, on practiae.com and
+// practiae.pages.dev alike) opening the sign-in in a separate tab
+// whose token never reached the app tab. Instead, sign-in navigates
+// this tab straight to Google's authorization endpoint (OAuth 2.0
+// implicit flow, response_type=token): a plain navigation cannot be
+// popup-blocked or diverted, and Google returns to the app page with
+// the token in the URL fragment (#access_token=…). The redirect_uri —
+// the app page's own URL — must be registered on the OAuth client for
+// every origin AND path the app runs on: Cloudflare Pages serves the
+// app at /app (it redirects /app.html there), GitHub Pages at
+// /practiae/app.html, so both forms are registered.
 
-/** Parse a GIS redirect return fragment. Pure, so the node tests cover it. */
+const STATE_KEY = 'practiae_oauth_state';
+
+/** Parse an OAuth redirect return fragment. Pure, so the node tests cover it. */
 export function parseRedirectHash(hash) {
   const p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
   const token = p.get('access_token');
-  if (token) return { token, expiresIn: +(p.get('expires_in') || 3600) };
+  if (token) {
+    const r = { token, expiresIn: +(p.get('expires_in') || 3600) };
+    const s = p.get('state');
+    if (s) r.state = s;
+    return r;
+  }
   const error = p.get('error');
   if (error) return { error };
   return null;
 }
 
-/** True when this page load is a GIS redirect return carrying a token. */
+/** True when this page load is an OAuth redirect return carrying a token. */
 export function driveRedirectPending() {
   try { return !!parseRedirectHash(location.hash)?.token; } catch { return false; }
 }
@@ -98,13 +102,18 @@ function clearHash() {
 // (save, poll) must never navigate the page away mid-session: they only
 // ever use an existing token, and fail with tokenExpired otherwise.
 export async function getDriveToken(clientId, interactive = true) {
-  // A GIS redirect return carries the token (or the error) in the fragment.
+  // An OAuth redirect return carries the token (or the error) in the fragment.
   const ret = typeof location !== 'undefined' ? parseRedirectHash(location.hash) : null;
   if (ret?.token) {
+    // CSRF guard: when a state was stored before navigating away, the
+    // return must echo it.
+    let expected = null;
+    try { expected = sessionStorage.getItem(STATE_KEY); sessionStorage.removeItem(STATE_KEY); } catch {}
+    clearHash();
+    if (expected && ret.state !== expected) throw new Error(signInErrorMessage('state mismatch'));
     cachedToken = ret.token;
     tokenExpiry = Date.now() + ret.expiresIn * 1000;
     persistToken(cachedToken, tokenExpiry);
-    clearHash();
     return cachedToken;
   }
   if (ret?.error) { clearHash(); throw new Error(signInErrorMessage(ret.error)); }
@@ -112,27 +121,22 @@ export async function getDriveToken(clientId, interactive = true) {
   const persisted = loadPersistedToken();
   if (persisted) { cachedToken = persisted.token; tokenExpiry = persisted.expiry; return cachedToken; }
   if (!interactive) throw new Error(t('tokenExpired'));
-  if (pendingToken) return pendingToken;
-  await loadGis();
   // Remember the chosen mode across the round trip: the return lands on
   // the bare app page, without the hero's ?drive=1.
   try { localStorage.setItem('practiae:mode', 'drive'); } catch {}
-  pendingToken = new Promise((resolve, reject) => {
-    const client = google.accounts.oauth2.initTokenClient({
-      client_id: clientId,
-      scope: DRIVE_SCOPE,
-      ux_mode: 'redirect',
-      redirect_uri: location.origin + location.pathname,
-      // No callback in redirect mode (the browser leaves the page); the
-      // error_callback only fires when GIS refuses to start the redirect.
-      error_callback: (err) => {
-        pendingToken = null;
-        reject(new Error(signInErrorMessage(err?.type || 'unknown error')));
-      },
-    });
-    client.requestAccessToken();
+  const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try { sessionStorage.setItem(STATE_KEY, state); } catch {}
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: location.origin + location.pathname,
+    response_type: 'token',
+    scope: DRIVE_SCOPE,
+    include_granted_scopes: 'true',
+    state,
   });
-  return pendingToken;
+  location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
+  // The page is navigating away; this promise never settles.
+  return new Promise(() => {});
 }
 
 async function driveFetch(token, url, opts = {}) {

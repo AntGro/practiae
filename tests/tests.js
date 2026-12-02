@@ -490,12 +490,14 @@ check('drive: sign-in failures map to actionable messages', () => {
     assert.doesNotMatch(signInErrorMessage(err), /authorised JavaScript origin/);
   }
 });
-// Redirect-mode sign-in returns with the token (or the error) in the URL
+// Redirect sign-in returns with the token (or the error) in the URL
 // fragment; the parser is what boot relies on to land back in Drive mode.
 check('drive: redirect return fragment parses token and error', () => {
   assert.deepEqual(parseRedirectHash('#access_token=tok123&expires_in=3599&scope=x'),
     { token: 'tok123', expiresIn: 3599 });
   assert.deepEqual(parseRedirectHash('#access_token=tok123'), { token: 'tok123', expiresIn: 3600 });
+  assert.deepEqual(parseRedirectHash('#access_token=tok123&state=abc9'),
+    { token: 'tok123', expiresIn: 3600, state: 'abc9' });
   assert.deepEqual(parseRedirectHash('#error=access_denied'), { error: 'access_denied' });
   assert.equal(parseRedirectHash(''), null);
   assert.equal(parseRedirectHash('#state=abc'), null);

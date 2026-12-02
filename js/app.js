@@ -43,7 +43,7 @@ let mode = DEMO ? 'local'
 // old header Local button did — instead of showing a stale local copy.
 const heroLocalSwitch = !DEMO && modeParam === 'local' && storedMode === 'drive';
 if (heroLocalSwitch) mode = 'drive';
-// A GIS redirect return lands on the bare app page (no ?drive=1): the
+// A sign-in redirect return lands on the bare app page (no ?drive=1): the
 // token in the fragment IS the sign-in, so the mode is Drive.
 if (!DEMO && driveRedirectPending()) mode = 'drive';
 let adapter = DEMO ? createLocalAdapter(DEMO_KEY) : createLocalAdapter();

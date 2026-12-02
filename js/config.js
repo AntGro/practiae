@@ -6,10 +6,11 @@
 // already uses for DeLaClaw Drive access). It works here only if the
 // current origin is an authorised JavaScript origin on that client —
 // practiae.com, www.practiae.com, antgro.github.io and practiae.pages.dev
-// all are (added 29 Nov 2026); localhost usually is. Sign-in is redirect
-// mode, so each app.html page is also registered as an authorised
-// redirect URI on the client (added 1 Dec 2026). If Google answers
-// `redirect_uri_mismatch` / `origin_mismatch`, add the origin in Google
+// all are (added 29 Nov 2026); localhost usually is. Sign-in is a direct
+// OAuth redirect, so the app page is also registered as an authorised
+// redirect URI on the client in both its forms — /app.html (added 1 Dec
+// 2026) and /app (added 2 Dec 2026; Cloudflare Pages serves the app at
+// /app). If Google answers `redirect_uri_mismatch` / `origin_mismatch`, add the origin in Google
 // Cloud Console (or create a Web OAuth client for Practiae with the
 // drive.file scope) and paste its id in Settings, or pass ?client_id=...
 // — it is stored in localStorage, not in the data file.
