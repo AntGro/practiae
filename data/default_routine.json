@@ -1,788 +1,1283 @@
 {
   "name": "Toutes les pièces",
+  "num_days": 16,
+  "day_names": null,
   "pieces": [
     {
-      "composer": "Sibmol",
-      "title": "L'entraînement",
-      "perc": 100.0,
       "rank": 0,
+      "title": "L'entraînement",
+      "composer": "Sibmol",
+      "perc": 100.0,
       "tags": [
-        "Chap. III.",  "Chap. III. Mod. 1"
+        "Chap. III.",
+        "Chap. III. Mod. 1"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
-      "composer": "Sibmol",
-      "title": "Le Casse-tête",
-      "perc": 100.0,
       "rank": 1,
+      "title": "Le Casse-tête",
+      "composer": "Sibmol",
+      "perc": 100.0,
       "tags": [
-        "Chap. III.",  "Chap. III. Mod. 1"
+        "Chap. III.",
+        "Chap. III. Mod. 1"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
-      "composer": "Sibmol",
-      "title": "Un Éclaircissement",
-      "perc": 100.0,
       "rank": 2,
+      "title": "Un Éclaircissement",
+      "composer": "Sibmol",
+      "perc": 100.0,
       "tags": [
-        "Chap. III.",  "Chap. III. Mod. 1"
+        "Chap. III.",
+        "Chap. III. Mod. 1"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
-      "composer": "Sibmol",
-      "title": "Petit malin",
-      "perc": 100.0,
       "rank": 3,
+      "title": "Petit malin",
+      "composer": "Sibmol",
+      "perc": 100.0,
       "tags": [
-        "Chap. III.",  "Chap. III. Mod. 1"
+        "Chap. III.",
+        "Chap. III. Mod. 1"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
-      "composer": "Sibmol",
-      "title": "Duo",
-      "perc": 100.0,
       "rank": 4,
+      "title": "Duo",
+      "composer": "Sibmol",
+      "perc": 100.0,
       "tags": [
-        "Chap. III.",  "Chap. III. Mod. 2"
+        "Chap. III.",
+        "Chap. III. Mod. 2"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
-      "composer": "Sibmol",
-      "title": "Le Jeu",
-      "perc": 100.0,
       "rank": 5,
+      "title": "Le Jeu",
+      "composer": "Sibmol",
+      "perc": 100.0,
       "tags": [
-        "Chap. III.",  "Chap. III. Mod. 2"
+        "Chap. III.",
+        "Chap. III. Mod. 2"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
-      "composer": "Sibmol d'ap. Czerny",
-      "title": "Étude",
-      "perc": 100.0,
       "rank": 6,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 3"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Sibmol",
-      "title": "Valse Slave",
-      "perc": 100.0,
-      "rank": 7,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 3"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Gurlitt",
-      "title": "Valse en la mineur, op. 187",
-      "perc": 100.0,
-      "rank": 8,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 3"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Gurlitt",
-      "title": "Valse, op. 101",
-      "perc": 100.0,
-      "rank": 9,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 3"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Chopin",
-      "title": "Grande valse brillante, op. 108",
-      "perc": 100.0,
-      "rank": 10,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 3"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Gnyesina",
-      "title": "Danse ancienne",
-      "perc": 100.0,
-      "rank": 11,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 4"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Sibmol",
-      "title": "L'enfant gâté",
-      "perc": 100.0,
-      "rank": 12,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 4"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Mozart",
-      "title": "Menuet",
-      "perc": 100.0,
-      "rank": 13,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 4"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Petzold",
-      "title": "Menuet, Anh 114",
-      "perc": 100.0,
-      "rank": 14,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 4"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Rubbakh",
-      "title": "Valse",
-      "perc": 100.0,
-      "rank": 15,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 5"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Sibmol",
-      "title": "Contrevalse",
-      "perc": 100.0,
-      "rank": 16,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 5"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Schubert",
-      "title": "Ländler, D. 980b",
-      "perc": 100.0,
-      "rank": 17,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 5"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Sibmol",
-      "title": "Valse Perdue",
-      "perc": 100.0,
-      "rank": 18,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 5"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Bartok",
-      "title": "In Yugoslav style",
-      "perc": 100.0,
-      "rank": 19,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 6"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Bartok",
-      "title": "Former friends",
-      "perc": 100.0,
-      "rank": 20,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 6"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Bartok",
-      "title": "Song of the rogue",
-      "perc": 100.0,
-      "rank": 21,
-      "tags": [
-        "Chap. III.",  "Chap. III. Mod. 6"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Sibmol",
       "title": "Étude",
+      "composer": "Sibmol d'ap. Czerny",
       "perc": 100.0,
-      "rank": 22,
       "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 1"
+        "Chap. III.",
+        "Chap. III. Mod. 3"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
-      "composer": "Sibmol / Lemoine",
-      "title": "Prélude",
-      "perc": 100.0,
-      "rank": 23,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 1"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Corelli",
-      "title": "Sarabande",
-      "perc": 100.0,
-      "rank": 24,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 1"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
+      "rank": 7,
+      "title": "Valse Slave",
       "composer": "Sibmol",
-      "title": "Tricotage",
       "perc": 100.0,
-      "rank": 25,
       "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 2"
+        "Chap. III.",
+        "Chap. III. Mod. 3"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
-      "composer": "Diabelli",
-      "title": "Les premières leçons, n°3, op. 125",
+      "rank": 8,
+      "title": "Valse en la mineur, op. 187",
+      "composer": "Gurlitt",
       "perc": 100.0,
-      "rank": 26,
       "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 2"
+        "Chap. III.",
+        "Chap. III. Mod. 3"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
+      "rank": 9,
+      "title": "Valse, op. 101",
+      "composer": "Gurlitt",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Chap. III. Mod. 3"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
+    },
+    {
+      "rank": 10,
+      "title": "Grande valse brillante, op. 108",
+      "composer": "Chopin",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Chap. III. Mod. 3"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
+    },
+    {
+      "rank": 11,
+      "title": "Danse ancienne",
+      "composer": "Gnyesina",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Chap. III. Mod. 4"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
+    },
+    {
+      "rank": 12,
+      "title": "L'enfant gâté",
       "composer": "Sibmol",
-      "title": "La séparation",
       "perc": 100.0,
-      "rank": 27,
       "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 2"
+        "Chap. III.",
+        "Chap. III. Mod. 4"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
-      "composer": "Sibmol",
-      "title": "La Harpe",
-      "perc": 100.0,
-      "rank": 28,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 3"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Witthauer",
-      "title": "Allegretto",
-      "perc": 100.0,
-      "rank": 29,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 3"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Sibmol",
-      "title": "Boogie",
-      "perc": 100.0,
-      "rank": 30,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 3"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Bach",
-      "title": "Jésus, que ma joie demeure",
-      "perc": 100.0,
-      "rank": 31,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 3"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Sibmol",
-      "title": "Main dans la main",
-      "perc": 100.0,
-      "rank": 32,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 4"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Czerny",
-      "title": "Allegro, op. 599",
-      "perc": 100.0,
-      "rank": 33,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 4"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Sibmol",
-      "title": "La complainte",
-      "perc": 100.0,
-      "rank": 34,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 5"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Sibmol",
-      "title": "Octavia",
-      "perc": 100.0,
-      "rank": 35,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 5"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Czerny",
-      "title": "Opus 453, n°6",
-      "perc": 100.0,
-      "rank": 36,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 6"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Sibmol",
-      "title": "La barcarolle",
-      "perc": 100.0,
-      "rank": 37,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 6"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Czerny",
-      "title": "Opus 599, n°84",
-      "perc": 100.0,
-      "rank": 38,
-      "tags": [
-        "Chap. IV.",  "Chap. IV. Mod. 6"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Hummel",
-      "title": "Écossaise",
-      "perc": 100.0,
-      "rank": 39,
-      "tags": [
-        "Chap. V.",  "Chap. V. Mod. 1"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Kozeluch",
-      "title": "Romance",
-      "perc": 100.0,
-      "rank": 40,
-      "tags": [
-        "Chap. V.",  "Chap. V. Mod. 1"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Schumann",
-      "title": "Mélodie",
-      "perc": 100.0,
-      "rank": 41,
-      "tags": [
-        "Chap. V.",  "Chap. V. Mod. 1"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Clementi",
-      "title": "Sonatine n°1 Do majeur, Op. 36 n°1",
-      "perc": 100.0,
-      "rank": 42,
-      "tags": [
-        "Chap. V.",  "Chap. V. Mod. 1"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Beethoven",
-      "title": "Sonatine en Sol Majeur",
-      "perc": 100.0,
-      "rank": 43,
-      "tags": [
-        "Chap. V.",  "Chap. V. Mod. 1"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Schumann",
-      "title": "Le petit cavalier",
-      "perc": 100.0,
-      "rank": 44,
-      "tags": [
-        "Chap. V.",  "Chap. V. Mod. 1"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
+      "rank": 13,
+      "title": "Menuet",
       "composer": "Mozart",
-      "title": "Valse favorite",
       "perc": 100.0,
-      "rank": 45,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 1"
+        "Chap. III.",
+        "Chap. III. Mod. 4"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
-      "composer": "Burgmüller",
-      "title": "Arabesque",
+      "rank": 14,
+      "title": "Menuet, Anh 114",
+      "composer": "Petzold",
       "perc": 100.0,
-      "rank": 46,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 2"
+        "Chap. III.",
+        "Chap. III. Mod. 4"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
-      "composer": "Zipoli",
-      "title": "Versetto",
+      "rank": 15,
+      "title": "Valse",
+      "composer": "Rubbakh",
       "perc": 100.0,
-      "rank": 47,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 2"
+        "Chap. III.",
+        "Chap. III. Mod. 5"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
     },
     {
+      "rank": 16,
+      "title": "Contrevalse",
+      "composer": "Sibmol",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Chap. III. Mod. 5"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
+    },
+    {
+      "rank": 17,
+      "title": "Ländler, D. 980b",
+      "composer": "Schubert",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Chap. III. Mod. 5"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
+    },
+    {
+      "rank": 18,
+      "title": "Valse Perdue",
+      "composer": "Sibmol",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Chap. III. Mod. 5"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
+    },
+    {
+      "rank": 19,
+      "title": "In Yugoslav style",
+      "composer": "Bartok",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Chap. III. Mod. 6"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
+    },
+    {
+      "rank": 20,
+      "title": "Former friends",
+      "composer": "Bartok",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Chap. III. Mod. 6"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
+    },
+    {
+      "rank": 21,
+      "title": "Song of the rogue",
+      "composer": "Bartok",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Chap. III. Mod. 6"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.0
+    },
+    {
+      "rank": 22,
+      "title": "Prélude en la mineur",
       "composer": "Bach",
-      "title": "Prélude BWV 927",
       "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Répertoire"
+      ],
+      "custom_days": null,
+      "notes": "https://cahierdupianiste.com/j-c-bach-prelude-en-la-mineur/",
+      "duration_min": 1.1666666666666667
+    },
+    {
+      "rank": 23,
+      "title": "Canon en Ré Majeur",
+      "composer": "Pachelbel",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Répertoire"
+      ],
+      "custom_days": null,
+      "notes": "https://cahierdupianiste.com/johann-pachelbel-canon-en-re-majeur/",
+      "duration_min": 0.9166666666666666
+    },
+    {
+      "rank": 24,
+      "title": "N° 9, Op. 599, le Premier Maître",
+      "composer": "Czerny",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Gammes"
+      ],
+      "custom_days": null,
+      "notes": "https://cahierdupianiste.com/5-pieces-pour-travailler-les-gammes/",
+      "duration_min": 1.0833333333333333
+    },
+    {
+      "rank": 25,
+      "title": "N°3, Op.22, Etudes Primaires",
+      "composer": "Dumont",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Gammes"
+      ],
+      "custom_days": null,
+      "notes": "https://cahierdupianiste.com/5-pieces-pour-travailler-les-gammes/",
+      "duration_min": 0.8666666666666667
+    },
+    {
+      "rank": 26,
+      "title": "Sonata n°1 en Do Majeur",
+      "composer": "Latour",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Gammes"
+      ],
+      "custom_days": null,
+      "notes": "https://cahierdupianiste.com/5-pieces-pour-travailler-les-gammes/",
+      "duration_min": 1.25
+    },
+    {
+      "rank": 27,
+      "title": "11ème étude",
+      "composer": "Battmann",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Gammes"
+      ],
+      "custom_days": null,
+      "notes": "https://cahierdupianiste.com/5-pieces-pour-travailler-les-gammes/",
+      "duration_min": 2.5
+    },
+    {
+      "rank": 28,
+      "title": "Etude n°9, Op. 100",
+      "composer": "Bertini",
+      "perc": 100.0,
+      "tags": [
+        "Chap. III.",
+        "Gammes"
+      ],
+      "custom_days": null,
+      "notes": "https://cahierdupianiste.com/5-pieces-pour-travailler-les-gammes/",
+      "duration_min": 1.75
+    },
+    {
+      "rank": 29,
+      "title": "Étude",
+      "composer": "Sibmol",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 1"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.5333333333333333
+    },
+    {
+      "rank": 30,
+      "title": "Prélude",
+      "composer": "Sibmol / Lemoine",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 1"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.6666666666666666
+    },
+    {
+      "rank": 31,
+      "title": "Sarabande",
+      "composer": "Corelli",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 1"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.6166666666666667
+    },
+    {
+      "rank": 32,
+      "title": "Tricotage",
+      "composer": "Sibmol",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 2"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.6666666666666666
+    },
+    {
+      "rank": 33,
+      "title": "Les premières leçons, n°3, op. 125",
+      "composer": "Diabelli",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 2"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.5
+    },
+    {
+      "rank": 34,
+      "title": "La séparation",
+      "composer": "Sibmol",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 2"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.3333333333333333
+    },
+    {
+      "rank": 35,
+      "title": "La Harpe",
+      "composer": "Sibmol",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 3"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.4166666666666667
+    },
+    {
+      "rank": 36,
+      "title": "Allegretto",
+      "composer": "Witthauer",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 3"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.7166666666666667
+    },
+    {
+      "rank": 37,
+      "title": "Boogie",
+      "composer": "Sibmol",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 3"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.8333333333333334
+    },
+    {
+      "rank": 38,
+      "title": "Jésus, que ma joie demeure",
+      "composer": "Bach",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 3"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.8833333333333333
+    },
+    {
+      "rank": 39,
+      "title": "Main dans la main",
+      "composer": "Sibmol",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 4"
+      ],
+      "custom_days": null,
+      "notes": "https://boutique.cahierdupianiste.com/le-chromatisme-partie-2/",
+      "duration_min": 0.4166666666666667
+    },
+    {
+      "rank": 40,
+      "title": "Allegro, op. 599",
+      "composer": "Czerny",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 4"
+      ],
+      "custom_days": null,
+      "notes": "https://boutique.cahierdupianiste.com/le-chromatisme-partie-3/",
+      "duration_min": 1.0
+    },
+    {
+      "rank": 41,
+      "title": "La complainte",
+      "composer": "Sibmol",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 5"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.5833333333333334
+    },
+    {
+      "rank": 42,
+      "title": "Octavia",
+      "composer": "Sibmol",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 5"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.6666666666666666
+    },
+    {
+      "rank": 43,
+      "title": "Opus 453, n°6",
+      "composer": "Czerny",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 6"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.5666666666666667
+    },
+    {
+      "rank": 44,
+      "title": "La barcarolle",
+      "composer": "Sibmol",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 6"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.9
+    },
+    {
+      "rank": 45,
+      "title": "Opus 599, n°84",
+      "composer": "Czerny",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Chap. IV. Mod. 6"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.6666666666666666
+    },
+    {
+      "rank": 46,
+      "title": "The Last Waltz – Old boy",
+      "composer": "Jo Yeong Wook",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Répertoire"
+      ],
+      "custom_days": null,
+      "notes": "https://cahierdupianiste.com/the-last-waltz-old-boy/",
+      "duration_min": 3.0833333333333335
+    },
+    {
+      "rank": 47,
+      "title": "Caprice n°24",
+      "composer": "Niccolò Paganini",
+      "perc": 100.0,
+      "tags": [
+        "Chap. IV.",
+        "Répertoire"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.4166666666666667
+    },
+    {
       "rank": 48,
+      "title": "Mazurka",
+      "composer": "Szymanowska Maria",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 2"
+        "Chap. IV.",
+        "Répertoire"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.6666666666666666
     },
     {
-      "composer": "Chizat",
-      "title": "Nuits perdues N°2 - Reproches",
-      "perc": 100.0,
       "rank": 49,
+      "title": "Beetlejuice",
+      "composer": "Danny Elfman",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 2"
+        "Chap. IV.",
+        "Répertoire"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.0
     },
     {
-      "composer": "Bizet",
-      "title": "La marche des rois",
-      "perc": 100.0,
       "rank": 50,
+      "title": "Menuet en la mineur",
+      "composer": "J. Krieger",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 3"
+        "Chap. IV.",
+        "Répertoire"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "https://cahierdupianiste.com/menuet-krieger/",
+      "duration_min": 1.3833333333333333
     },
     {
-      "composer": "Clementi",
-      "title": "Sonatine Op. 36 n°2 - Mouvement 2",
-      "perc": 100.0,
       "rank": 51,
+      "title": "Elegy",
+      "composer": "C. Reinecke",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 3"
+        "Chap. IV.",
+        "Répertoire"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.9166666666666666
     },
     {
-      "composer": "Tchaïkovski",
-      "title": "L'enterrement de la poupée",
-      "perc": 100.0,
       "rank": 52,
+      "title": "Be Our Guest – C’est la fête",
+      "composer": "Alan Menken",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 3"
+        "Chap. IV.",
+        "Répertoire"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "https://www.youtube.com/watch?v=Z237_SM6bMg",
+      "duration_min": 0.5666666666666667
     },
     {
-      "composer": "Schubert",
-      "title": "Valse D. 145, Op. 18",
-      "perc": 100.0,
       "rank": 53,
+      "title": "Lied – Op. 172 n°1",
+      "composer": "Gurlitt",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 3"
+        "Chap. IV.",
+        "Répertoire"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.9166666666666666
     },
     {
-      "composer": "Tchaïkovski",
-      "title": "Rêverie",
-      "perc": 100.0,
       "rank": 54,
+      "title": "Écossaise",
+      "composer": "Hummel",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 3"
+        "Chap. V.",
+        "Chap. V. Mod. 1"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.6666666666666666
     },
     {
-      "composer": "Verdi",
-      "title": "Traviata - Ah, Fors'è Lui",
-      "perc": 100.0,
       "rank": 55,
+      "title": "Romance",
+      "composer": "Kozeluch",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 4"
+        "Chap. V.",
+        "Chap. V. Mod. 1"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.8333333333333334
     },
     {
-      "composer": "Schubert",
-      "title": "Rosamunde",
-      "perc": 100.0,
       "rank": 56,
+      "title": "Mélodie",
+      "composer": "Schumann",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 4"
+        "Chap. V.",
+        "Chap. V. Mod. 1"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.9166666666666666
     },
     {
-      "composer": "Schubert",
-      "title": "Sérénade D. 957 - N°4",
-      "perc": 100.0,
       "rank": 57,
+      "title": "Sonatine n°1 Do majeur, Op. 36 n°1",
+      "composer": "Clementi",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 4"
+        "Chap. V.",
+        "Chap. V. Mod. 1"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.25
     },
     {
-      "composer": "Chopin",
-      "title": "Mazurka Op. 7 No. 5",
-      "perc": 100.0,
       "rank": 58,
+      "title": "Sonatine en Sol Majeur",
+      "composer": "Beethoven",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 4"
+        "Chap. V.",
+        "Chap. V. Mod. 1"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.7833333333333332
     },
     {
-      "composer": "Howard & Emerson",
-      "title": "Ragtime Song Fest - Hello, Ma Baby",
-      "perc": 100.0,
       "rank": 59,
+      "title": "Le petit cavalier",
+      "composer": "Schumann",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 5"
+        "Chap. V.",
+        "Chap. V. Mod. 1"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.5333333333333333
     },
     {
-      "composer": "Joplin",
-      "title": "Maple Leaf Rag",
-      "perc": 100.0,
       "rank": 60,
+      "title": "Valse favorite",
+      "composer": "Mozart",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 5"
+        "Chap. V.",
+        "Chap. V. Mod. 1"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.1666666666666667
     },
     {
-      "composer": "Joplin",
-      "title": "The Entertainer",
-      "perc": 100.0,
       "rank": 61,
-      "tags": [
-        "Chap. V.",  "Chap. V. Mod. 5"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Gershwin",
-      "title": "Rhapsody in Blue",
-      "perc": 100.0,
-      "rank": 62,
-      "tags": [
-        "Chap. V.",  "Chap. V. Mod. 5"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
-      "composer": "Satie",
-      "title": "Gymnopédie n°1",
-      "perc": 100.0,
-      "rank": 63,
-      "tags": [
-        "Chap. V.",  "Chap. V. Mod. 6"
-      ],
-      "day_pattern": null,
-      "notes": ""
-    },
-    {
+      "title": "Arabesque",
       "composer": "Burgmüller",
-      "title": "Harmonie des anges",
       "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 2"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.8666666666666667
+    },
+    {
+      "rank": 62,
+      "title": "Versetto",
+      "composer": "Zipoli",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 2"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.65
+    },
+    {
+      "rank": 63,
+      "title": "Prélude BWV 927",
+      "composer": "Bach",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 2"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.7166666666666667
+    },
+    {
       "rank": 64,
+      "title": "Nuits perdues N°2 - Reproches",
+      "composer": "Chizat",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 6"
+        "Chap. V.",
+        "Chap. V. Mod. 2"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.5666666666666667
     },
     {
-      "composer": "Tchaïkovski",
-      "title": "Valse, op. 39",
-      "perc": 100.0,
       "rank": 65,
+      "title": "La marche des rois",
+      "composer": "Bizet",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 6"
+        "Chap. V.",
+        "Chap. V. Mod. 3"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.55
     },
     {
-      "composer": "Chopin",
-      "title": "Valse en la mineur B. 150",
-      "perc": 100.0,
       "rank": 66,
+      "title": "Sonatine Op. 36 n°2 - Mouvement 2",
+      "composer": "Clementi",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 6"
+        "Chap. V.",
+        "Chap. V. Mod. 3"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.3333333333333333
     },
     {
-      "composer": "Chopin",
-      "title": "Sostenuto en Mib Majeur B. 133",
-      "perc": 100.0,
       "rank": 67,
+      "title": "L'enterrement de la poupée",
+      "composer": "Tchaïkovski",
+      "perc": 100.0,
       "tags": [
-        "Chap. V.",  "Chap. V. Mod. 6"
+        "Chap. V.",
+        "Chap. V. Mod. 3"
       ],
-      "day_pattern": null,
-      "notes": ""
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 2.0
+    },
+    {
+      "rank": 68,
+      "title": "Valse en Si mineur 145, Op. 18",
+      "composer": "Schubert",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 3"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.3333333333333333
+    },
+    {
+      "rank": 69,
+      "title": "Rêverie",
+      "composer": "Tchaïkovski",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 3"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 2.0833333333333335
+    },
+    {
+      "rank": 70,
+      "title": "Traviata - Ah, Fors'è Lui",
+      "composer": "Verdi",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 4"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 2.1666666666666665
+    },
+    {
+      "rank": 71,
+      "title": "Rosamunde",
+      "composer": "Schubert",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 4"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 2.5
+    },
+    {
+      "rank": 72,
+      "title": "Sérénade D. 957 - N°4",
+      "composer": "Schubert",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 4"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 2.6666666666666665
+    },
+    {
+      "rank": 73,
+      "title": "Mazurka Op. 7 No. 5",
+      "composer": "Chopin",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 4"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.6666666666666666
+    },
+    {
+      "rank": 74,
+      "title": "Ragtime Song Fest - Hello, Ma Baby",
+      "composer": "Howard & Emerson",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 5"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.7
+    },
+    {
+      "rank": 75,
+      "title": "Maple Leaf Rag",
+      "composer": "Joplin",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 5"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.0833333333333333
+    },
+    {
+      "rank": 76,
+      "title": "The Entertainer",
+      "composer": "Joplin",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 5"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.7166666666666668
+    },
+    {
+      "rank": 77,
+      "title": "Rhapsody in Blue",
+      "composer": "Gershwin",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 5"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 3.1666666666666665
+    },
+    {
+      "rank": 78,
+      "title": "Gymnopédie n°1",
+      "composer": "Satie",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 6"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 3.5
+    },
+    {
+      "rank": 79,
+      "title": "Harmonie des anges",
+      "composer": "Burgmüller",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 6"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.3333333333333333
+    },
+    {
+      "rank": 80,
+      "title": "Valse, op. 39",
+      "composer": "Tchaïkovski",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 6"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.2666666666666666
+    },
+    {
+      "rank": 81,
+      "title": "Valse en la mineur B. 150",
+      "composer": "Chopin",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 6"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 2.2
+    },
+    {
+      "rank": 82,
+      "title": "Sostenuto en Mib Majeur B. 133",
+      "composer": "Chopin",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Chap. V. Mod. 6"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.4166666666666667
+    },
+    {
+      "rank": 83,
+      "title": "Solfeggietto",
+      "composer": "C.P.E. Bach",
+      "perc": 100.0,
+      "tags": [
+        "Chap. V.",
+        "Répertoire"
+      ],
+      "custom_days": null,
+      "notes": "https://www.youtube.com/watch?v=_JZ7Cva34O4",
+      "duration_min": 1.2166666666666668
+    },
+    {
+      "rank": 84,
+      "title": "Prélude No. 7 en la majeur, Op. 28",
+      "composer": "Chopin",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI.",
+        "Chap. VI. Mod. 1"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.0833333333333333
+    },
+    {
+      "rank": 85,
+      "title": "Prélude No. 4 en mi mineur, Op. 28",
+      "composer": "Chopin",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI.",
+        "Chap. VI. Mod. 1"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 2.2666666666666666
+    },
+    {
+      "rank": 86,
+      "title": "Prélude en ut mineur, BWV 934",
+      "composer": "Bach",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI.",
+        "Chap. VI. Mod. 1"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 2.3333333333333335
+    },
+    {
+      "rank": 87,
+      "title": "1ère Sonatine Viennoise en do majeur",
+      "composer": "Mozart",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI.",
+        "Chap. VI. Mod. 1"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 2.0
+    },
+    {
+      "rank": 88,
+      "title": "Rêverie - Scènes d'Enfants Op. 15 n°7",
+      "composer": "Schumann",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI.",
+        "Chap. VI. Mod. 1"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 2.5
+    },
+    {
+      "rank": 89,
+      "title": "Album pour la jeunesse, op. 39 - Mazurka",
+      "composer": "Tchaikovski",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI.",
+        "Chap. VI. Mod. 1"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.4166666666666667
+    },
+    {
+      "rank": 90,
+      "title": "La Bergeronette, Op. 100 n°11",
+      "composer": "Burgmüller",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI.",
+        "Chap. VI. Mod. 2"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.8333333333333334
+    },
+    {
+      "rank": 91,
+      "title": "Polka - Album pour la jeunesse, op. 39",
+      "composer": "Tchaikovski",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI.",
+        "Chap. VI. Mod. 2"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 0.9166666666666666
+    },
+    {
+      "rank": 92,
+      "title": "Historiette - Op. 65 n°3",
+      "composer": "Prokofiev",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI.",
+        "Chap. VI. Mod. 2"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.1666666666666667
+    },
+    {
+      "rank": 93,
+      "title": "Polonaise - BWV Anh. 125",
+      "composer": "C. Ph. E. Bach",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI.",
+        "Chap. VI. Mod. 2"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.8333333333333335
+    },
+    {
+      "rank": 94,
+      "title": "School of Ragtime, Exercices",
+      "composer": "Scott Joplin",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI. Mod. 3",
+        "Chap. VI."
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 3.0
+    },
+    {
+      "rank": 95,
+      "title": "The Little Negro",
+      "composer": "Debussy",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI.",
+        "Chap. VI. Mod. 3"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.1833333333333333
+    },
+    {
+      "rank": 96,
+      "title": "The Strenuous Life",
+      "composer": "Scott Joplin",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI.",
+        "Chap. VI. Mod. 3"
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 1.8
+    },
+    {
+      "rank": 97,
+      "title": "Tico-Tico No Fubá",
+      "composer": "Zequinha d'Abreu",
+      "perc": 100.0,
+      "tags": [
+        "Chap. VI. Mod. 3",
+        "Chap. VI."
+      ],
+      "custom_days": null,
+      "notes": "",
+      "duration_min": 2.1666666666666665
     }
   ],
-  "num_days": 8,
-  "expected_num_pieces_per_day": 20.0,
-  "composers": [
-    "Sibmol",
-    "Sibmol d'ap. Czerny",
-    "Gurlitt",
-    "Chopin",
-    "Gnyesina",
-    "Mozart",
-    "Petzold",
-    "Rubbakh",
-    "Schubert",
-    "Bartok",
-    "Sibmol / Lemoine",
-    "Corelli",
-    "Diabelli",
-    "Witthauer",
-    "Bach",
-    "Czerny",
-    "Hummel",
-    "Kozeluch",
-    "Schumann",
-    "Clementi",
-    "Beethoven",
-    "Burgmüller",
-    "Zipoli",
-    "Chizat",
-    "Bizet",
-    "Tchaïkovski",
-    "Verdi",
-    "Howard & Emerson",
-    "Joplin",
-    "Gershwin",
-    "Satie"
-  ]
+  "exclusion_groups": [],
+  "inclusion_groups": []
 }

@@ -32,7 +32,7 @@ served by the zero-dependency Node script `serve.mjs` (Node 18+).
 `npm start` does the same thing.
 
 Local mode works immediately, no sign-in: data in `localStorage`, seeded
-from `data/default_routine.json` (the 68-piece "Toutes les pièces" program
+from `data/default_routine.json` (the 98-piece "Toutes les pièces" program
 from the Flask app).
 
 ## Demo version (no sign-in, localStorage only)
@@ -134,7 +134,7 @@ Desktop keeps the dense tables. On a phone the app swaps in:
 - **a day-by-day routine view** instead of the 8-column grid (day chips +
   prev/next, one day's list at a time);
 - **a sticky Generate bar** at the bottom, with a live piece count, so the
-  action is always in reach while scrolling through 68 pieces;
+  action is always in reach while scrolling through 98 pieces;
 - **search** (title/composer/tags), programs as a horizontal chip row,
   tag filters as tap-sized pills, 44px minimum touch targets.
 Cards and table render from the same data and share the same `data-action`

@@ -100,8 +100,9 @@ check('store: bundled default routine seeds one program', () => {
   const raw = JSON.parse(readFileSync(new URL('../data/default_routine.json', import.meta.url), 'utf8'));
   const doc = seedFromDefault(raw);
   assert.equal(doc.programs.length, 1);
-  assert.equal(doc.programs[0].pieces.length, 68);
-  assert.equal(doc.programs[0].num_days, 8);
+  assert.equal(doc.programs[0].pieces.length, 98);
+  assert.equal(doc.programs[0].num_days, 16);
+  assert.equal(doc.programs[0].day_names.length, 16);
   assert.ok(doc.programs[0].pieces.every((p) => p.id && p.rank >= 0));
 });
 

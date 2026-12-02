@@ -1,4 +1,5 @@
-// Synthetic stand-in for the user's "Mon Programme": 16 days, 68 pieces,
+// Synthetic stand-in for the user's "Mon Programme": 16 days, 68 pieces
+// (borrowed from the head of the bundled seed, whose full list is longer),
 // 4 fixed odd/even exercises, mixed frequencies totalling 256 piece-days
 // (mean exactly 16/day), 3 exclusion pairs. Mirrors the shape of the real
 // program, whose greedy routine lands at 15-17 pieces per day.
@@ -6,7 +7,7 @@ import { readFileSync } from 'node:fs';
 
 export function monLikeProgram() {
   const raw = JSON.parse(readFileSync(new URL('../data/default_routine.json', import.meta.url), 'utf8'));
-  const pieces = raw.pieces.map((p, i) => ({
+  const pieces = raw.pieces.slice(0, 68).map((p, i) => ({
     ...p,
     id: `p${i}`,
     rank: i,
