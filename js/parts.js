@@ -1,4 +1,4 @@
-// Storage split (schema v2): the in-memory document stays whole —
+// Storage split (schema 2.0.0): the in-memory document stays whole —
 // { schema_version, programs[], current_program_id } — but persistence
 // stores it as small parts so a save only moves what changed. Until v2
 // the whole document was ONE file (practiae.json, ~91 KB with a pinned

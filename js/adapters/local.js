@@ -3,49 +3,77 @@
 // and (with its own key prefix) as the demo adapter — demo data never
 // touches the real local data or Drive.
 //
-// Schema v2 stores the document split into parts (see js/parts.js),
-// one storage key per part: `<base>:v2:settings`,
-// `<base>:v2:pieces:<programId>`, … A v1 document (one key,
-// `<base>:v1`) is migrated in place on first load; the v1 key is left
-// untouched as a backup and removed only by clearLocalData().
+// The document is stored split into parts (see js/parts.js), one
+// storage key per part: `<base>:v2.0.0:settings`,
+// `<base>:v2.0.0:pieces:<programId>`, … — the key segment is the
+// schema version (x.y.z). Older generations migrate on first load:
+// the interim `<base>:v2:` keys (briefly shipped 2 Dec 2026 with the
+// version stamped as a bare number) are copied to the current keys
+// and removed; a v1 document (one key, `<base>:v1`) is split into
+// parts and its key left untouched as a backup, removed only by
+// clearLocalData().
 
 import { splitDoc, assembleDoc, partJson, partKey } from '../parts.js';
+import { SCHEMA_VERSION } from '../config.js';
 
 const BASE = 'practiae-gdrive';
 export const DEMO_BASE = 'practiae-gdrive:demo';
 const KEY = `${BASE}:v1`;
 export const DEMO_KEY = `${DEMO_BASE}:v1`;
 
-const v2Key = (base, key) => `${base}:v2:${key}`;
+const keyFor = (base, key) => `${base}:v${SCHEMA_VERSION}:${key}`;
+const interimKeyFor = (base, key) => `${base}:v2:${key}`;
+const PART_KINDS = ['program', 'pieces', 'routine', 'day'];
 
 export function createLocalAdapter(base = BASE) {
   const written = new Map(); // part key -> JSON last written/loaded
   let knownPrograms = new Set();
+
+  // Read a full part set stored under one key generation. Returns the
+  // assembled document, or null when that generation has no settings.
+  function loadFrom(keyFn, writtenMap) {
+    const settingsRaw = localStorage.getItem(keyFn(base, partKey.settings()));
+    if (!settingsRaw) return null;
+    const bodies = new Map();
+    const settings = JSON.parse(settingsRaw);
+    bodies.set(partKey.settings(), settings);
+    writtenMap.set(partKey.settings(), partJson(settings));
+    for (const entry of settings.programs || []) {
+      knownPrograms.add(entry.id);
+      for (const kind of PART_KINDS) {
+        const k = partKey[kind](entry.id);
+        const raw = localStorage.getItem(keyFn(base, k));
+        if (raw) { const body = JSON.parse(raw); bodies.set(k, body); writtenMap.set(k, partJson(body)); }
+      }
+    }
+    return assembleDoc(bodies);
+  }
+
   return {
     kind: 'local',
     label: 'Local (this browser)',
     async load() {
       try {
-        const settingsRaw = localStorage.getItem(v2Key(base, partKey.settings()));
-        if (settingsRaw) {
-          const bodies = new Map();
-          const settings = JSON.parse(settingsRaw);
-          bodies.set(partKey.settings(), settings);
-          written.set(partKey.settings(), partJson(settings));
-          for (const entry of settings.programs || []) {
-            knownPrograms.add(entry.id);
-            for (const kind of ['program', 'pieces', 'routine', 'day']) {
-              const k = partKey[kind](entry.id);
-              const raw = localStorage.getItem(v2Key(base, k));
-              if (raw) { const body = JSON.parse(raw); bodies.set(k, body); written.set(k, partJson(body)); }
-            }
+        const current = loadFrom(keyFor, written);
+        if (current) return current;
+        // Interim v2: keys: same part layout, older key generation.
+        // The written-baseline is NOT carried over, so the save below
+        // re-writes every part under the current keys.
+        const interim = loadFrom(interimKeyFor, new Map());
+        if (interim) {
+          await this.save(interim);
+          const doomed = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(`${base}:v2:`)) doomed.push(k);
           }
-          return assembleDoc(bodies);
+          doomed.forEach((k) => localStorage.removeItem(k));
+          return interim;
         }
         const rawV1 = localStorage.getItem(`${base}:v1`);
         if (rawV1) {
           const doc = JSON.parse(rawV1);
-          this.save(doc); // migrate: write the v2 parts alongside
+          this.save(doc); // migrate: write the split parts alongside
           return doc;
         }
         return null;
@@ -57,8 +85,8 @@ export function createLocalAdapter(base = BASE) {
       // Programs deleted since the last save lose their part keys.
       for (const id of knownPrograms) {
         if (!ids.has(id)) {
-          for (const kind of ['program', 'pieces', 'routine', 'day']) {
-            localStorage.removeItem(v2Key(base, partKey[kind](id)));
+          for (const kind of PART_KINDS) {
+            localStorage.removeItem(keyFor(base, partKey[kind](id)));
             written.delete(partKey[kind](id));
           }
         }
@@ -67,7 +95,7 @@ export function createLocalAdapter(base = BASE) {
       for (const part of parts) {
         const json = partJson(part.body);
         if (written.get(part.key) === json) continue;
-        localStorage.setItem(v2Key(base, part.key), json);
+        localStorage.setItem(keyFor(base, part.key), json);
         written.set(part.key, json);
       }
     },
@@ -76,13 +104,13 @@ export function createLocalAdapter(base = BASE) {
   };
 }
 
-/** Remove every Practiae key (v1 and v2, real and demo). */
+/** Remove every Practiae key (all generations, real and demo). */
 export function clearLocalData() {
   try {
     const doomed = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && (k === KEY || k === DEMO_KEY || k.startsWith(`${BASE}:v2:`) || k.startsWith(`${DEMO_BASE}:v2:`))) doomed.push(k);
+      if (k && (k.startsWith(`${BASE}:v`) || k.startsWith(`${DEMO_BASE}:v`))) doomed.push(k);
     }
     doomed.forEach((k) => localStorage.removeItem(k));
   } catch {}

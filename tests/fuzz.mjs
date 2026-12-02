@@ -66,7 +66,7 @@ async function snapshot(page) {
   return page.evaluate(([base, mobile]) => {
     // Schema v2 stores the document split into per-part keys; this
     // reassembles it exactly as js/parts.js assembleDoc does.
-    const get = (k) => JSON.parse(localStorage.getItem(`${base}:v2:${k}`) || 'null');
+    const get = (k) => JSON.parse(localStorage.getItem(`${base}:v2.0.0:${k}`) || 'null');
     const settings = get('settings');
     let doc = null;
     if (settings) {

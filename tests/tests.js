@@ -192,7 +192,7 @@ check('parts: inventory, settings content, done marks in the day part', () => {
     ['day_to_day.json', 'day_to_day.json', 'pieces.json', 'pieces.json', 'program.json', 'program.json', 'routine.json', 'routine.json', 'settings.json']);
   const settings = parts[0].body;
   assert.equal(settings.kind, 'settings');
-  assert.equal(settings.schema_version, 2);
+  assert.equal(settings.schema_version, '2.0.0');
   assert.equal(settings.current_program_id, doc.current_program_id);
   assert.deepEqual(settings.programs.map((p) => p.name), ['One', 'Two']);
   // Per-device preferences (table vs day-by-day view) are NOT data:
@@ -215,7 +215,7 @@ check('parts: inventory, settings content, done marks in the day part', () => {
 check('parts: missing parts degrade to empty defaults', () => {
   const empty = assembleDoc(new Map());
   assert.deepEqual(empty.programs, []);
-  const settingsOnly = new Map([['settings', { kind: 'settings', schema_version: 2, current_program_id: 'x', programs: [{ id: 'x', name: 'X', order_index: 0 }] }]]);
+  const settingsOnly = new Map([['settings', { kind: 'settings', schema_version: '2.0.0', current_program_id: 'x', programs: [{ id: 'x', name: 'X', order_index: 0 }] }]]);
   const doc = assembleDoc(settingsOnly);
   assert.equal(doc.programs.length, 1);
   assert.deepEqual(doc.programs[0].pieces, []);
@@ -246,11 +246,22 @@ check('parts: missing parts degrade to empty defaults', () => {
   const reloaded = await createLocalAdapter().load();
   check('local adapter: v1 migration + per-part saves', () => {
     assert.equal(loaded.programs[0].name, 'Solo');
-    assert.ok(store.has('practiae-gdrive:v2:settings'));
-    assert.ok(store.has(`practiae-gdrive:v2:pieces:${docIn.programs[0].id}`));
+    assert.ok(store.has('practiae-gdrive:v2.0.0:settings'));
+    assert.ok(store.has(`practiae-gdrive:v2.0.0:pieces:${docIn.programs[0].id}`));
     assert.ok(store.has('practiae-gdrive:v1')); // v1 key kept as backup
-    assert.deepEqual(writes, [`practiae-gdrive:v2:day:${docIn.programs[0].id}`]);
+    assert.deepEqual(writes, [`practiae-gdrive:v2.0.0:day:${docIn.programs[0].id}`]);
     assert.equal(reloaded.programs[0].selected_day, 1);
+  });
+  // The interim key generation (v2:, shipped for a few hours with the
+  // schema stamped as a bare number) migrates to the v2.0.0: keys.
+  store.clear();
+  const { splitDoc: splitForSeed, partJson: jsonForSeed } = await import('../js/parts.js');
+  for (const part of splitForSeed(docIn)) store.set(`practiae-gdrive:v2:${part.key}`, jsonForSeed(part.body));
+  const interimLoaded = await createLocalAdapter().load();
+  check('local adapter: interim v2: keys migrate to v2.0.0:', () => {
+    assert.equal(interimLoaded.programs[0].name, 'Solo');
+    assert.ok(store.has('practiae-gdrive:v2.0.0:settings'));
+    assert.ok(![...store.keys()].some((k) => k.startsWith('practiae-gdrive:v2:')));
   });
   delete globalThis.localStorage;
 }
