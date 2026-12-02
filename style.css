@@ -156,6 +156,19 @@ textarea { width: 100%; }
   .routine-table td.exclusion-highlight { background: color-mix(in srgb, #c65a2e 28%, transparent); }
   .routine-table td.inclusion-highlight { background: color-mix(in srgb, #2e9e5b 28%, transparent); }
 }
+/* Generated routine table: calmer than the pieces grid — a tinted day
+   header, zebra rows, top-aligned cells and the tag prefix as a chip,
+   so a full cycle reads as a schedule, not a spreadsheet. */
+.routine-table thead th { background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  font-weight: 700; text-align: center; border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.routine-table tbody th { background: color-mix(in srgb, var(--surface2) 55%, var(--surface));
+  color: var(--muted); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.routine-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface2) 38%, transparent); }
+.routine-table td { font-size: .92rem; line-height: 1.35; padding: .5rem .6rem; vertical-align: top; }
+.routine-table td[data-piece]:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.cell-tag { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .02em;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-radius: 4px; padding: 0 .3rem; margin-right: .1rem; white-space: nowrap; }
 /* Wide tables scroll horizontally instead of squeezing on narrow screens. */
 .table-scroll { overflow-x: auto; max-width: 100%; }
 .table-scroll table { min-width: 720px; }
@@ -283,6 +296,8 @@ body.demo #settings-dialog .drive-only { display: none; }
 .day-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .day-list { list-style: none; padding: 0; margin: .5rem 0; }
 .day-list li { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .7rem .85rem; margin-bottom: .5rem; cursor: pointer; box-shadow: 0 1px 3px var(--shadow-color); }
+.day-list li .day-num { display: inline-block; min-width: 2.2em; color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.day-list li.done { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
 .day-list li .day-tick { display: inline-block; width: 1.4em; color: var(--accent); font-weight: 700; }
 .day-list li.done .day-label { color: var(--muted); text-decoration: line-through; }
 /* Desktop routine view switch (Table / Day by day): hidden on the phone,

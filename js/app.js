@@ -286,7 +286,7 @@ function renderRoutine() {
   const isDone = (item) => isGap
     ? (item.id ? playedToday.has(item.id) : false)
     : freqDone.has(doneKey(day, item.label));
-  const items = r.data.map((row, rIdx) => ({ label: row[day], id: r.ids?.[rIdx]?.[day] || null })).filter((x) => x.label);
+  const items = r.data.map((row, rIdx) => ({ label: row[day], id: r.ids?.[rIdx]?.[day] || null, n: r.indices[rIdx] || '' })).filter((x) => x.label);
   const doneCount = items.reduce((n, item) => n + (isDone(item) ? 1 : 0), 0);
   // Gap mode: a session generated on another day is stale — the user
   // practices today, so the session should be today's.
@@ -304,7 +304,7 @@ function renderRoutine() {
     ${warningsHtml}
     <ol class="day-list">${items.map((item) => {
       const done = isDone(item);
-      return `<li class="${done ? 'done' : ''}" data-action="routine-day-item" data-day="${day}" data-piece="${esc(item.label)}" data-piece-id="${esc(item.id || '')}"><span class="day-tick" aria-hidden="true">${done ? '✓' : ''}</span><span class="day-label">${esc(item.label)}</span></li>`;
+      return `<li class="${done ? 'done' : ''}" data-action="routine-day-item" data-day="${day}" data-piece="${esc(item.label)}" data-piece-id="${esc(item.id || '')}"><span class="day-num">${esc(item.n)}</span><span class="day-tick" aria-hidden="true">${done ? '✓' : ''}</span><span class="day-label">${esc(item.label)}</span></li>`;
     }).join('')}</ol>
     ${doneCount > 0 ? `<button class="btn small" data-action="routine-clear-done" data-day="${day}">${esc(t('untickAll'))}</button>` : ''}
     <p class="muted small">${esc(t('tapToMarkDone'))}</p>`;
@@ -327,8 +327,15 @@ function renderRoutine() {
   const footer = isGap
     ? `<p class="muted">${esc(maxRows === 1 ? t('routineFooterGapOne', { m: r.totalMinutes ?? 0, day: r.columns[0] || '' }) : t('routineFooterGapN', { n: maxRows, m: r.totalMinutes ?? 0, day: r.columns[0] || '' }))}</p>${warningsHtml}`
     : `<p class="muted">${esc(t('routineFooterFreq', { n: maxRows, pinned: p.is_routine_pinned ? t('yes') : t('no') }))}</p>`;
+  // A label's leading "[Tag]" prefix renders as a small chip, so the
+  // piece names read cleanly down each day column. The data-piece
+  // attribute keeps the full label — highlighting matches on it.
+  const cellHTML = (cell) => {
+    const m = /^(\[[^\]]*\])\s+(.*)$/.exec(cell);
+    return m ? `<span class="cell-tag">${esc(m[1])}</span> ${esc(m[2])}` : esc(cell);
+  };
   box.innerHTML = `${staleNote}<table class="routine-table"><thead><tr><th></th>${r.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
-    <tbody>${r.data.map((row, i) => `<tr><th>${esc(r.indices[i] || '')}</th>${row.map((cell) => cell ? `<td data-piece="${esc(cell)}" data-action="routine-cell">${esc(cell)}</td>` : '<td></td>').join('')}</tr>`).join('')}</tbody></table>
+    <tbody>${r.data.map((row, i) => `<tr><th>${esc(r.indices[i] || '')}</th>${row.map((cell) => cell ? `<td data-piece="${esc(cell)}" data-action="routine-cell">${cellHTML(cell)}</td>` : '<td></td>').join('')}</tr>`).join('')}</tbody></table>
     ${footer}`;
   const td = r.tag_distribution;
   if (td?.tags?.length) {
