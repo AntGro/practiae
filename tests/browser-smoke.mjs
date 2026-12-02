@@ -190,7 +190,7 @@ try {
     fakeA.byName('practiae.backup-v1.json').length === 1 &&
     fakeA.byName('program.json').length === 1 && fakeA.byName('pieces.json').length === 1 &&
     fakeA.byName('routine.json').length === 1 && fakeA.byName('day_to_day.json').length === 1 &&
-    fakeA.byName('settings.json')[0].body.schema_version === 2 &&
+    fakeA.byName('settings.json')[0].body.schema_version === '2.0.0' &&
     !((await driveOk.textContent('#mode-badge')) || '').includes('Local'));
   const waitUploadCount = async (fake, page, n) => { for (let i = 0; i < 60 && fake.uploads.length < n; i++) await page.waitForTimeout(250); };
   fakeA.uploads.length = 0;
@@ -316,10 +316,10 @@ try {
   await page.locator('#num-days').fill('8');
   await page.locator('#num-days').blur();
   await page.waitForTimeout(200);
-  const stored = await page.evaluate(() => localStorage.getItem('practiae-gdrive:demo:v2:settings'));
+  const stored = await page.evaluate(() => localStorage.getItem('practiae-gdrive:demo:v2.0.0:settings'));
   check('demo key used in localStorage', !!stored && stored.includes('Toutes les pièces'));
   const realKey = await page.evaluate(() => localStorage.getItem('practiae-gdrive:v1'));
-  const realV2 = await page.evaluate(() => localStorage.getItem('practiae-gdrive:v2:settings'));
+  const realV2 = await page.evaluate(() => localStorage.getItem('practiae-gdrive:v2.0.0:settings'));
   check('real local key untouched', realKey === null && realV2 === null);
 
   // Generate (desktop button in the filters row; the sticky mobile bar
@@ -755,7 +755,7 @@ try {
   await mob.waitForTimeout(300);
   check('gap: ticking writes the play to the log (persisted)',
     await mob.evaluate(() => {
-      const key = Object.keys(localStorage).find((k) => k.startsWith('practiae-gdrive:demo:v2:day:'));
+      const key = Object.keys(localStorage).find((k) => k.startsWith('practiae-gdrive:demo:v2.0.0:day:'));
       const log = JSON.parse(localStorage.getItem(key)).play_log;
       const d = new Date();
       const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -781,8 +781,8 @@ try {
   await del.waitForURL('**/index.html', { timeout: 5000 });
   check('delete: data wiped and back on the welcome page',
     (await del.evaluate(() => localStorage.getItem('practiae-gdrive:v1') === null
-      && localStorage.getItem('practiae-gdrive:v2:settings') === null
-      && localStorage.getItem('practiae-gdrive:demo:v2:settings') === null
+      && localStorage.getItem('practiae-gdrive:v2.0.0:settings') === null
+      && localStorage.getItem('practiae-gdrive:demo:v2.0.0:settings') === null
       && localStorage.getItem('practiae:mode') === null)) &&
     (await del.locator('.welcome-hero h1').textContent()) === 'Practiae');
 } finally {

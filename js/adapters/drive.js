@@ -2,7 +2,7 @@
 // can only see files it created), direct OAuth 2.0 implicit redirect
 // for sign-in, no server, no client secret.
 //
-// Storage (schema v2): the document is split into parts (js/parts.js)
+// Storage (schema 2.0.0): the document is split into parts (js/parts.js)
 // inside a `Practiae/` (prod) or `PractiaeDev/` (localhost) folder:
 // settings.json at the root, one subfolder per program (named by the
 // program id) holding program.json / pieces.json / routine.json /

@@ -1,7 +1,7 @@
 // Data model + persistence orchestration.
 // Practiae's data is one document: { schema_version, programs[], current_program_id }.
 // In memory it stays whole; persistence splits it into parts
-// (js/parts.js, schema v2) so a save only moves what changed — a
+// (js/parts.js, schema 2.0.0) so a save only moves what changed — a
 // program (pieces + groups + pinned routine) is edited as a unit, but
 // its parts change at very different rates (ticks daily, pieces rarely,
 // the routine only on Generate). Adapters only know load/save of the

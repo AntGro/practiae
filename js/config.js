@@ -17,7 +17,10 @@
 export const DEFAULT_CLIENT_ID = '883846698493-5v6hfn0vvnq7mn5gua454cgvibbgqt8i.apps.googleusercontent.com';
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const DATA_FILE_NAME = 'practiae.json';
-export const SCHEMA_VERSION = 2;
+// Schema versions are semantic: x.y.z (major = breaking layout change,
+// minor = additive field, patch = constraint tightening). Stamped on
+// the document, on settings.json and on every storage part.
+export const SCHEMA_VERSION = '2.0.0';
 
 export function currentHostname() {
   return typeof location === 'undefined' ? '' : location.hostname;
