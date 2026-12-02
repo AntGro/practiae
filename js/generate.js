@@ -17,11 +17,31 @@ export const TAG_COLORS = {
   'Chap. VI.': '#F28712',
 };
 
+// Mix a hex colour toward white (amount 0..1): one shade step per module
+// within a chapter, so sibling tags stay distinguishable in the chart
+// instead of collapsing into a single band per chapter.
+export function mixHex(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const mix = (c) => Math.round(c + (255 - c) * amount);
+  return `#${((mix(r) << 16) | (mix(g) << 8) | mix(b)).toString(16).padStart(6, '0')}`;
+}
+
+// Tags with no chapter prefix (e.g. Gammes, Répertoire) get a stable
+// distinct colour from a hash of the tag, not one shared default.
+const FALLBACK_COLORS = ['#17a2b8', '#2e9e5b', '#3b82c4', '#b45309', '#7c3aed', '#0f766e'];
+
 export function tagColor(tag) {
   for (const [name, color] of Object.entries(TAG_COLORS)) {
-    if (tag.includes(name)) return color;
+    if (tag.includes(name)) {
+      const m = tag.match(/Mod\.\s*(\d+)/);
+      if (!m) return color; // the bare chapter tag keeps the base colour
+      return mixHex(color, Math.min(0.6, +m[1] * 0.1));
+    }
   }
-  return '#17a2b8';
+  let h = 0;
+  for (const ch of tag) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return FALLBACK_COLORS[h % FALLBACK_COLORS.length];
 }
 
 /** Display string for a piece, as in Piece.__str__. */

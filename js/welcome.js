@@ -33,7 +33,7 @@ function renderWelcomeChart() {
     <p class="muted small">${esc(t('welcomeChartSub'))}</p>
     <label class="chart-mode"><span>${esc(t('chartPieces'))}</span><input type="checkbox" id="tag-dist-mode-welcome" ${previewMode === 'duration' ? 'checked' : ''} aria-label="${esc(t('chartDurationsAria'))}"><span>${esc(t('chartDuration'))}</span></label>
     ${tagChartHTML({ tagDistribution: preview.tagDistribution, columns: preview.columns, mode: previewMode, dayTotals: preview.dayTotals })}
-    ${tagChartLegendHTML(preview.tagDistribution)}`;
+    ${tagChartLegendHTML(preview.tagDistribution, previewMode)}`;
 }
 document.addEventListener('change', (e) => {
   if (e.target.id === 'tag-dist-mode-welcome') {

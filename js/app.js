@@ -53,7 +53,8 @@ let generated = null; // { days, tagDistribution } in memory for current program
 let filterTags = [];
 let hideZero = false;
 let searchQuery = '';
-let routineDay = 0; // mobile day-by-day routine view: which day is shown
+let routineDay = 0; // day-by-day routine view: which day is shown (mirrors prog.selected_day, which is saved)
+let routineProgId = null; // program routineDay was loaded from
 let mobileView = 'pieces'; // phone view toggle: 'pieces' (edit) or 'routine' (day view)
 let routineDone = new Set(); // mobile day view: items tapped done during a practice session (in-memory only; a new routine starts fresh)
 const doneKey = (progId, day, label) => `${progId}::${day}::${label}`;
@@ -236,11 +237,26 @@ function syncFreqSliders() {
 function setMobileView(view) {
   mobileView = view;
   document.body.classList.toggle('mobile-view-routine', view === 'routine');
-  $$('.view-toggle-btn').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === view)));
+  $$('.view-toggle-btn').forEach((b) => { if (b.dataset.action === 'switch-view') b.setAttribute('aria-selected', String(b.dataset.view === view)); });
+}
+
+// Desktop routine view: the full table, or the same day-by-day view the
+// phone uses. A per-device display preference (screens differ), so it
+// lives in localStorage — unlike the selected day, which is saved in
+// the document and follows the user across devices.
+let routineView = 'table';
+try { routineView = localStorage.getItem('practiae:routine-view') === 'day' ? 'day' : 'table'; } catch {}
+function setRoutineView(view) {
+  routineView = view === 'day' ? 'day' : 'table';
+  document.body.classList.toggle('routine-view-day', routineView === 'day');
+  $$('.routine-view-btn').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === routineView)));
+  try { localStorage.setItem('practiae:routine-view', routineView); } catch {}
 }
 
 function renderRoutine() {
   const p = prog();
+  // Switching programs adopts the newly current program's saved day.
+  if (p && p.id !== routineProgId) { routineProgId = p.id; routineDay = p.selected_day || 0; }
   const box = $('#routine-box');
   const mob = $('#routine-mobile');
   if (!p?.pinned_routine) {
@@ -309,7 +325,7 @@ function renderRoutine() {
     $('#tag-chart').innerHTML = `<h3>${esc(t('tagDistribution'))}</h3>
       <label class="chart-mode"><span>${esc(t('chartPieces'))}</span><input type="checkbox" id="tag-dist-mode" ${chartMode === 'duration' ? 'checked' : ''} aria-label="${esc(t('chartDurationsAria'))}"><span>${esc(t('chartDuration'))}</span></label>
       ${tagChartHTML({ tagDistribution: td, columns: r.columns, mode: chartMode, dayTotals })}
-      ${tagChartLegendHTML(td)}`;
+      ${tagChartLegendHTML(td, chartMode)}`;
   } else { $('#tag-chart').innerHTML = ''; }
 }
 
@@ -498,7 +514,8 @@ function openNotesDialog(id) {
 async function doGenerate(btn) {
   const p = prog(); if (!p) return;
   await guard(btn, async () => {
-    routineDay = 0; // a new routine/session opens on day 1 in the mobile day view
+    routineDay = 0; // a new routine/session opens on day 1 in the day view
+    p.selected_day = 0; // persisted by the mutate() below, like the routine
     clearDone(p.id); // a new routine starts a fresh practice session
     if (p.mode === 'gap') {
       // Gap mode: one session for today, from the gaps and the play log.
@@ -627,7 +644,11 @@ document.addEventListener('click', async (e) => {
       if (e.detail === 2 || (tap && e.detail === 1)) openTagsDialog(id); break; }
     case 'routine-day': { const d = +el.dataset.day;
       const r = prog()?.pinned_routine; if (!r || Number.isNaN(d)) break;
-      routineDay = Math.max(0, Math.min(d, r.columns.length - 1)); renderRoutine(); break; }
+      routineDay = Math.max(0, Math.min(d, r.columns.length - 1));
+      // The selected day is saved in the document (Drive-synced), so
+      // every device opens the routine on the same day.
+      if (prog() && prog().selected_day !== routineDay) mutateNoRender(() => { prog().selected_day = routineDay; });
+      renderRoutine(); break; }
     case 'routine-day-item': {
       // Gap mode: ticking records the play in the log (persisted); the
       // done state reads the log, so it survives reloads. Frequency mode
@@ -657,6 +678,7 @@ document.addEventListener('click', async (e) => {
       }
       break; }
     case 'switch-view': setMobileView(el.dataset.view); break;
+    case 'routine-view': setRoutineView(el.dataset.view); break;
     case 'routine-cell': { const piece = el.dataset.piece;
       pinnedPiece = pinnedPiece === piece ? null : piece; applyHighlight(pinnedPiece); break; }
     case 'edit-days': openDaysDialog(id); break;
@@ -887,6 +909,7 @@ async function boot() {
   }
   if (heroLocalSwitch) await switchMode('local');
   syncModeLabel();
+  setRoutineView(routineView);
   setStatus('saved', DEMO ? t('statusDemo') : mode === 'drive' ? t('statusLoadedFromDrive') : t('statusSavedLocally'));
   render();
 }

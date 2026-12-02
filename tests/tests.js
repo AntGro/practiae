@@ -2,7 +2,8 @@
 // Generation is randomised (random start day, as in utils.py), so tests
 // assert invariants that hold on every run, over several repetitions.
 import assert from 'node:assert/strict';
-import { generateRoutine, pieceLabel, parseDayPattern, computeTagDistribution } from '../js/generate.js';
+import { generateRoutine, pieceLabel, parseDayPattern, computeTagDistribution, tagColor, mixHex } from '../js/generate.js';
+import { tagChartHTML, tagChartLegendHTML, textOn } from '../js/chart.js';
 import { optimizeRoutine, analyseRoutine, generateOptimizedRoutine } from '../js/optimize.js';
 import { monLikeProgram } from './mon-like-program.mjs';
 import { normaliseDoc, normaliseProgram, blankProgram, seedFromDefault, groupsAsRanks, percToGap, gapToPerc, convertMode } from '../js/store.js';
@@ -85,6 +86,40 @@ check('tag distribution sums to per-day piece counts', () => {
   assert.equal(computeTagDistribution(days).tags.length, 2);
 });
 
+// Tag colours: one distinct shade per module inside a chapter, so the
+// chart's stacked bars read as per-tag segments, not one band per chapter.
+check('tag colours shade by module and stay distinct', () => {
+  const base = tagColor('Chap. III.');
+  assert.equal(base, '#5A178A');
+  const shades = [1, 2, 3, 4, 5, 6].map((n) => tagColor(`Chap. III. Mod. ${n}`));
+  assert.equal(new Set(shades).size, 6);
+  assert.ok(!shades.includes(base));
+  // Lightness rises with the module number (mixHex toward white).
+  const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); };
+  for (let i = 1; i < shades.length; i++) assert.ok(lum(shades[i]) > lum(shades[i - 1]));
+  assert.equal(mixHex('#000000', 0.5), '#808080');
+  // Tags outside any chapter get stable, distinct colours.
+  assert.notEqual(tagColor('Gammes'), tagColor('Répertoire'));
+  assert.equal(tagColor('Gammes'), tagColor('Gammes'));
+  // Text on a segment is dark on light shades, white on dark ones.
+  assert.equal(textOn('#5A178A'), '#ffffff');
+  assert.equal(textOn('#f2e6ff'), '#1c1a17');
+});
+
+check('tag chart shows values, shares and a legend with cycle totals', () => {
+  const td = { tags: ['A', 'B'], by_count: { A: [4, 1], B: [2, 3] }, by_duration: { A: [40, 10], B: [20, 30] },
+    tag_colors: { A: '#5A178A', B: '#FB3300' } };
+  const dayTotals = [{ pieces: 6, minutes: 60 }, { pieces: 4, minutes: 40 }];
+  const html = tagChartHTML({ tagDistribution: td, columns: ['Jour 1', 'Jour 2'], mode: 'count', dayTotals });
+  assert.ok(html.includes('tag-dist-segment-value')); // tall segments carry their value
+  assert.ok(html.includes('A: 4 pieces (67% of the day)')); // tooltip with the day share
+  assert.ok(html.includes('title="A: 4 pieces (67% of the day)"')); // touch fallback
+  const legend = tagChartLegendHTML(td, 'count');
+  assert.ok(legend.indexOf('A <b>5</b>') < legend.indexOf('B <b>5</b>')); // totals, then name
+  const legendDur = tagChartLegendHTML(td, 'duration');
+  assert.ok(legendDur.includes('A <b>50 min</b>'));
+});
+
 check('store: Flask rank groups convert to id groups on import', () => {
   const doc = normaliseDoc({ programs: [{ name: 'P', num_days: 4, pieces: [
     { title: 'A', perc: 100 }, { title: 'B', perc: 100 } ],
@@ -104,6 +139,15 @@ check('store: bundled default routine seeds one program', () => {
   assert.equal(doc.programs[0].num_days, 16);
   assert.equal(doc.programs[0].day_names.length, 16);
   assert.ok(doc.programs[0].pieces.every((p) => p.id && p.rank >= 0));
+});
+
+// The routine day view's selected day is document state (Drive-synced):
+// it survives normalisation and is clamped to the cycle.
+check('store: selected_day is kept and clamped', () => {
+  assert.equal(normaliseProgram({ num_days: 8, selected_day: 3 }).selected_day, 3);
+  assert.equal(normaliseProgram({ num_days: 8, selected_day: 99 }).selected_day, 7);
+  assert.equal(normaliseProgram({ num_days: 8 }).selected_day, 0);
+  assert.equal(blankProgram().selected_day, 0);
 });
 
 // Durations display as m:ss, as in the Flask routine table — never a raw

@@ -230,6 +230,8 @@ export const STRINGS = {
   balanceDuration: { en: 'Duration', fr: 'Durée', es: 'Duración' },
   piecesView: { en: 'Pieces', fr: 'Pièces', es: 'Piezas' },
   routineView: { en: 'Routine', fr: 'Routine', es: 'Rutina' },
+  routineTableView: { en: 'Table', fr: 'Tableau', es: 'Tabla' },
+  routineDayView: { en: 'Day by day', fr: 'Jour par jour', es: 'Día a día' },
   modeDemoSuffix: { en: 'demo (local only)', fr: 'démo (local uniquement)', es: 'demo (solo local)' },
   tagline: { en: 'Build a spaced practice routine — music, sport, cooking, anything you practise.', fr: 'Composez une routine de pratique espacée — musique, sport, cuisine, tout ce que vous pratiquez.', es: 'Crea una rutina de práctica espaciada: música, deporte, cocina, lo que practiques.' },
   heroSub: { en: 'Set how often each piece comes up. Practiae builds your day, every day. No account, no server: your data lives in your Google Drive, in one file.', fr: 'Réglez la fréquence de chaque pièce. Practiae construit votre journée, chaque jour. Aucun compte, aucun serveur : vos données sont dans votre Google Drive, dans un seul fichier.', es: 'Ajusta cada cuánto aparece cada pieza. Practiae construye tu día, cada día. Sin cuenta ni servidor: tus datos viven en tu Google Drive, en un solo archivo.' },
