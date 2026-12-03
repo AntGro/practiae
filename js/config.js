@@ -20,7 +20,7 @@ export const DATA_FILE_NAME = 'practiae.json';
 // Schema versions are semantic: x.y.z (major = breaking layout change,
 // minor = additive field, patch = constraint tightening). Stamped on
 // the document, on settings.json and on every storage part.
-export const SCHEMA_VERSION = '2.0.0';
+export const SCHEMA_VERSION = '2.1.0';
 
 export function currentHostname() {
   return typeof location === 'undefined' ? '' : location.hostname;

@@ -30,6 +30,7 @@ html[data-theme="light"] .routine-table td.piece-highlight { background: color-m
 html[data-theme="light"] .routine-table td.exclusion-highlight { background: color-mix(in srgb, #c65a2e 18%, transparent); }
 html[data-theme="light"] .routine-table td.inclusion-highlight { background: color-mix(in srgb, #2e9e5b 18%, transparent); }
 html[data-theme="light"] .tag { color: var(--tag-color, var(--accent)); border-color: var(--tag-color, var(--accent)); }
+html[data-theme="dark"] .cell-tag { color: color-mix(in srgb, var(--tag-color, var(--accent)) 55%, white); }
 html[data-theme="light"] .tag-dist-segment, html[data-theme="light"] .legend-item i { filter: none; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text);
@@ -177,7 +178,22 @@ textarea { width: 100%; }
 .duration-edit { display: inline-flex; align-items: center; gap: 4px; }
 .duration-edit .inline-edit { width: 3.5em; }
 .filter-tags { display: flex; gap: .5rem; flex-wrap: wrap; }
-.filter-tag { font-size: .85rem; }
+.filter-tag { display: inline-flex; align-items: center; gap: .35rem; font-size: .85rem;
+  padding: .3rem .55rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.filter-tag label { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
+.filter-tag input[type="checkbox"] { accent-color: var(--accent); }
+.tag-mini-btn { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+  border: none; background: none; color: var(--muted); cursor: pointer; border-radius: 6px; padding: 0; }
+.tag-mini-btn:hover { color: var(--accent); background: var(--surface2); }
+.tag-color-input { width: 18px; height: 18px; border: none; border-radius: 50%; padding: 0; background: none; cursor: pointer; }
+.tag-color-input::-webkit-color-swatch-wrapper { padding: 0; }
+.tag-color-input::-webkit-color-swatch { border: 1px solid var(--border); border-radius: 50%; }
+.tag-color-input::-moz-color-swatch { border: 1px solid var(--border); border-radius: 50%; }
+.tag-rename-input { font: inherit; font-size: .85rem; padding: .1rem .35rem; width: 9rem;
+  border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); color: var(--text); }
+.tag-reset-color { border: none; background: none; color: var(--muted); font-size: .75rem;
+  cursor: pointer; text-decoration: underline; padding: 0; }
+.tag-reset-color:hover { color: var(--accent); }
 /* Tag distribution chart — vertical stacked bars, ported from the Flask
    app: one column per day, total on top, tooltip on segment hover. */
 .tag-dist-chart { display: flex; align-items: stretch; gap: 6px; min-height: 180px; padding-top: 8px; }
@@ -222,7 +238,7 @@ textarea { width: 100%; }
 .routine-table td { font-size: .92rem; line-height: 1.35; padding: .5rem .6rem; vertical-align: top; }
 .routine-table td[data-piece]:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .cell-tag { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .02em;
-  color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--tag-color, var(--accent)); background: color-mix(in srgb, var(--tag-color, var(--accent)) 10%, transparent);
   border-radius: 4px; padding: 0 .3rem; margin-right: .1rem; white-space: nowrap; }
 /* Title in the text colour, composer as a muted sub-line — in the
    routine table and the day list alike. */
@@ -423,4 +439,26 @@ body.demo #settings-dialog .drive-only { display: none; }
     border-top: 1px solid var(--border); padding: .6rem 1rem; gap: .75rem;
     align-items: center; justify-content: space-between; box-shadow: 0 -4px 12px rgba(0, 0, 0, .08); }
   .mobile-bar .btn.primary { flex-shrink: 0; }
+}
+
+/* Footer (DeLaClaw pattern): tech row over identity row, hairlines,
+   muted small type, stacks on the phone. */
+.site-footer { border-top: 1px solid var(--border); background: var(--surface);
+  font-size: .75rem; color: var(--muted); margin-top: 2rem; }
+.footer-row { display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px; padding: 8px 14px; }
+.footer-row-tech { border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); }
+.footer-row-identity { padding-top: 6px; padding-bottom: 6px; }
+.site-footer .db-stats { display: flex; gap: 16px; }
+.footer-links { display: flex; align-items: center; gap: 8px; }
+.footer-link { display: inline-flex; align-items: center; gap: 4px; color: var(--muted);
+  text-decoration: none; font-size: .75rem; letter-spacing: .02em; transition: color .15s; }
+.footer-link:hover { color: var(--accent); }
+.footer-link svg { opacity: .6; transition: opacity .15s; }
+.footer-link:hover svg { opacity: 1; }
+.footer-copyright { color: var(--muted); font-size: .75rem; letter-spacing: .02em; opacity: .7; }
+.footer-backend { display: flex; align-items: center; gap: 5px; font-size: .7rem; letter-spacing: .02em; }
+@media (max-width: 800px) {
+  .site-footer .footer-row { flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 10px; }
+  .site-footer .db-stats { gap: 10px; flex-wrap: wrap; }
 }

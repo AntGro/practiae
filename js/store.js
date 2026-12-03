@@ -35,6 +35,7 @@ export function blankProgram(over = {}) {
     balance_by: 'pieces',
     mode: 'frequency', session_minutes: 60, play_log: [],
     selected_day: 0,
+    tag_colors: {},
     order_index: 0, is_current: false, pieces: [],
     exclusion_groups: [], inclusion_groups: [],
     pinned_routine: null, is_routine_pinned: false, ...over };
@@ -65,8 +66,7 @@ export function normaliseProgram(raw, orderIndex = 0) {
   // Play log: valid entries only, deduplicated, pruned to the last
   // PLAY_LOG_DAYS days — a piece unplayed that long is due under any gap,
   // so pruning never changes a scheduling decision (see docs/gap-scheduling.md).
-  const cutoff = dayNumber(todayStr()) - PLAY_LOG_DAYS;
-  const seenLog = new Set();
+  const cutoff = dayNumber(todayStr()) - PLAY_LOG_DAYS;  const seenLog = new Set();
   p.play_log = [];
   for (const e of Array.isArray(raw?.play_log) ? raw.play_log : []) {
     if (!e || typeof e.date !== 'string' || typeof e.piece_id !== 'string') continue;
@@ -82,6 +82,16 @@ export function normaliseProgram(raw, orderIndex = 0) {
   if (p.pinned_routine && typeof p.pinned_routine === 'object' && 'done' in p.pinned_routine) {
     const arr = Array.isArray(p.pinned_routine.done) ? p.pinned_routine.done : [];
     p.pinned_routine.done = [...new Set(arr.filter((k) => typeof k === 'string'))];
+  }
+  // Tag colour overrides (schema 2.1): only well-formed #rrggbb values,
+  // and only for tags at least one piece carries — an override for a
+  // tag that no longer exists is dead weight in every saved part.
+  const liveTags = new Set(p.pieces.flatMap((pc) => pc.tags || []));
+  p.tag_colors = {};
+  for (const [tag, value] of Object.entries(raw?.tag_colors || {})) {
+    if (liveTags.has(tag) && typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value)) {
+      p.tag_colors[tag] = value.toLowerCase();
+    }
   }
   // Flask rank-groups -> id-groups, when the group entries are numbers.
   const rankToId = new Map(p.pieces.map((pc) => [pc.rank, pc.id]));

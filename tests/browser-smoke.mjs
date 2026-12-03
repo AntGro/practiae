@@ -206,7 +206,7 @@ try {
     fakeA.byName('practiae.backup-v1.json').length === 1 &&
     fakeA.byName('program.json').length === 1 && fakeA.byName('pieces.json').length === 1 &&
     fakeA.byName('routine.json').length === 1 && fakeA.byName('day_to_day.json').length === 1 &&
-    fakeA.byName('settings.json')[0].body.schema_version === '2.0.0' &&
+    fakeA.byName('settings.json')[0].body.schema_version === '2.1.0' &&
     !((await driveOk.textContent('#mode-badge')) || '').includes('Local'));
   check('drive: account address cached for login_hint (DeLaClaw pattern)',
     (await driveOk.evaluate(() => localStorage.getItem('practiae_drive_email'))) === 'fake@example.com');
@@ -354,6 +354,40 @@ try {
     !(await panelMobile.locator('.programs-add').isVisible()));
   await panelMobile.close();
 
+  // Tag manager (filter panel) + footer. Rename applies to every
+  // piece; a picked colour recolours the tag everywhere, including
+  // the already-generated routine's cell chips, and persists.
+  const tagPage = await browser.newPage();
+  await tagPage.goto(`${ROOT}app.html?mode=local`, { waitUntil: 'networkidle' });
+  await tagPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  check('footer: stats and backend render',
+    (await tagPage.locator('#footer-programs').textContent()).includes('program') &&
+    (await tagPage.locator('#footer-pieces').textContent()).includes('pieces') &&
+    (await tagPage.locator('#footer-backend').textContent()) === 'This browser');
+  await tagPage.click('[data-action="edit-tag"][data-tag="Gammes"]');
+  await tagPage.fill('.tag-rename-input', 'Gammes X');
+  await tagPage.press('.tag-rename-input', 'Enter');
+  check('tags: rename applies in the filter panel and on pieces',
+    (await tagPage.locator('[data-filter-tag="Gammes X"]').count()) === 1 &&
+    (await tagPage.locator('#pieces-body .tag', { hasText: 'Gammes X' }).count()) > 0);
+  await tagPage.evaluate(() => {
+    const el = document.querySelector('[data-tag-color="Répertoire"]');
+    el.value = '#ff0000';
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  check('tags: a picked colour recolours the tag chips',
+    (await tagPage.locator('#pieces-body .tag[style*="ff0000"]').count()) > 0);
+  await tagPage.click('[data-action="generate"]');
+  await tagPage.waitForSelector('.routine-table', { timeout: 15000 });
+  check('tags: the colour reaches the generated routine cell chips',
+    (await tagPage.locator('.cell-tag[style*="ff0000"]', { hasText: '[Rép]' }).count()) > 0);
+  await tagPage.reload({ waitUntil: 'networkidle' });
+  await tagPage.waitForSelector('#pieces-body tr', { timeout: 15000, state: 'attached' });
+  check('tags: colour override persists across reload',
+    (await tagPage.locator('#pieces-body .tag[style*="ff0000"]').count()) > 0 &&
+    (await tagPage.locator('[data-filter-tag="Gammes X"]').count()) === 1);
+  await tagPage.close();
+
   // Boot window: the static buttons are clickable while the document is
   // still loading (in Drive mode that window spans the sign-in round
   // trip). Holding the seed fetch open and clicking must not throw —
@@ -437,10 +471,10 @@ try {
   await page.locator('#num-days').fill('8');
   await page.locator('#num-days').blur();
   await page.waitForTimeout(200);
-  const stored = await page.evaluate(() => localStorage.getItem('practiae-gdrive:demo:v2.0.0:settings'));
+  const stored = await page.evaluate(() => localStorage.getItem('practiae-gdrive:demo:v2.1.0:settings'));
   check('demo key used in localStorage', !!stored && stored.includes('Toutes les pièces'));
   const realKey = await page.evaluate(() => localStorage.getItem('practiae-gdrive:v1'));
-  const realV2 = await page.evaluate(() => localStorage.getItem('practiae-gdrive:v2.0.0:settings'));
+  const realV2 = await page.evaluate(() => localStorage.getItem('practiae-gdrive:v2.1.0:settings'));
   check('real local key untouched', realKey === null && realV2 === null);
 
   // Generate (desktop button in the filters row; the sticky mobile bar
@@ -876,7 +910,7 @@ try {
   await mob.waitForTimeout(300);
   check('gap: ticking writes the play to the log (persisted)',
     await mob.evaluate(() => {
-      const key = Object.keys(localStorage).find((k) => k.startsWith('practiae-gdrive:demo:v2.0.0:day:'));
+      const key = Object.keys(localStorage).find((k) => k.startsWith('practiae-gdrive:demo:v2.1.0:day:'));
       const log = JSON.parse(localStorage.getItem(key)).play_log;
       const d = new Date();
       const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -902,8 +936,8 @@ try {
   await del.waitForURL('**/index.html', { timeout: 5000 });
   check('delete: data wiped and back on the welcome page',
     (await del.evaluate(() => localStorage.getItem('practiae-gdrive:v1') === null
-      && localStorage.getItem('practiae-gdrive:v2.0.0:settings') === null
-      && localStorage.getItem('practiae-gdrive:demo:v2.0.0:settings') === null
+      && localStorage.getItem('practiae-gdrive:v2.1.0:settings') === null
+      && localStorage.getItem('practiae-gdrive:demo:v2.1.0:settings') === null
       && localStorage.getItem('practiae:mode') === null)) &&
     (await del.locator('.welcome-hero h1').textContent()) === 'Practiae');
 } finally {

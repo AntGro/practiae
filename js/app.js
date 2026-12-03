@@ -9,7 +9,7 @@ import { resolveClientId, saveClientId, driveFolderName } from './config.js';
 import { blankPiece, blankProgram, normaliseDoc, seedFromDefault, currentProgram,
   renumber, groupsAsRanks, generationPieces, piecesPerDay, convertMode } from './store.js';
 import { buildSession, todayStr, dueLabel, lastPlayedById, playedIdsOn, formatDayLabel } from './session.js';
-import { pieceLabel, tagColor, parseDayPattern } from './generate.js';
+import { pieceLabel, tagColor, mixHex, parseDayPattern } from './generate.js';
 import { generateOptimizedRoutine } from './optimize.js';
 import { createLocalAdapter, DEMO_BASE, clearLocalData } from './adapters/local.js';
 import { createDriveAdapter, getDriveToken, clearDriveToken, clearDriveEmail, getStoredDriveEmail, driveRedirectPending } from './adapters/drive.js';
@@ -147,7 +147,7 @@ function gapCell(x, lastById) {
 
 function pieceRow(x, prog, lastById) {
   const daysLabel = x.custom_days?.length ? t('daysFixed', { list: x.custom_days.map((d) => d + 1).join(', ') }) : t('daysAny');
-  const tags = (x.tags || []).map((t) => `<span class="tag" style="--tag-color:${esc(tagColor(t))}">${esc(t)}</span>`).join(' ');
+  const tags = (x.tags || []).map((t) => `<span class="tag" style="--tag-color:${esc(colorOf(t))}">${esc(t)}</span>`).join(' ');
   const freqCell = prog.mode === 'gap' ? gapCell(x, lastById)
     : `<span class="perc-wrap"><input type="range" min="0" max="100" step="1" value="${x.perc}" data-piece-slider="${esc(x.id)}" aria-label="${esc(t('freqAria'))}">
         <span class="perc-val">${freqLabel(x.perc, prog.num_days)}</span></span>`;
@@ -174,7 +174,7 @@ function pieceRow(x, prog, lastById) {
 // tap-to-edit (no double-click on touch), actions in one thumb row.
 function pieceCard(x, prog, lastById) {
   const daysLabel = x.custom_days?.length ? t('daysFixed', { list: x.custom_days.map((d) => d + 1).join(', ') }) : t('daysAny');
-  const tags = (x.tags || []).map((t) => `<span class="tag" style="--tag-color:${esc(tagColor(t))}">${esc(t)}</span>`).join(' ');
+  const tags = (x.tags || []).map((t) => `<span class="tag" style="--tag-color:${esc(colorOf(t))}">${esc(t)}</span>`).join(' ');
   const freqBlock = prog.mode === 'gap'
     ? `<div class="card-freq">${gapCell(x, lastById)}</div>`
     : `<label class="card-freq"><span class="perc-wrap"><input type="range" min="0" max="100" step="1" value="${x.perc}" data-piece-slider="${esc(x.id)}" aria-label="${esc(t('freqAria'))}">
@@ -198,6 +198,86 @@ function pieceCard(x, prog, lastById) {
       <button class="btn danger" data-action="delete-piece" data-id="${esc(x.id)}" aria-label="${esc(t('deletePieceAria'))}">${esc(t('deleteBtn'))}</button>
     </div>
   </article>`;
+}
+
+// The colour a tag renders with, everywhere (pieces, routine chips,
+// tag chart): the program's own override when one is set; a chapter
+// override shades its Mod. N tags exactly as the derived palette
+// does; otherwise the derived colour.
+function colorOf(tag) {
+  const overrides = prog()?.tag_colors || {};
+  if (overrides[tag]) return overrides[tag];
+  const m = /^(.*)\s+Mod\.\s*(\d+)$/.exec(tag);
+  if (m && overrides[m[1]]) return mixHex(overrides[m[1]], Math.min(0.6, +m[2] * 0.1));
+  return tagColor(tag);
+}
+
+let editingTag = null; // tag being renamed in the filter panel
+let tagEditFocusPending = false;
+
+// The filter panel doubles as the program's tag manager: each tag
+// filters (checkbox), takes a colour (swatch) and renames in place
+// (pencil). Renaming follows the inline-edit rule — Enter or the
+// check confirms, Esc or clicking away cancels.
+function renderFilterTags(p) {
+  const allTags = [...new Set(p.pieces.flatMap((x) => x.tags || []))].sort();
+  if (editingTag && !allTags.includes(editingTag)) editingTag = null;
+  $('#filter-tags').innerHTML = allTags.map((tag) => {
+    if (tag === editingTag) return `<span class="filter-tag editing">
+      <input type="text" class="tag-rename-input" value="${esc(tag)}" aria-label="${esc(t('tagNameAria'))}">
+      <button class="tag-mini-btn" data-action="confirm-tag-rename" aria-label="${esc(t('confirmRenameAria'))}">${lucideIcon('check', 13)}</button>
+      <button class="tag-mini-btn" data-action="cancel-tag-rename" aria-label="${esc(t('cancelBtn'))}">${lucideIcon('x', 13)}</button>
+      ${p.tag_colors?.[tag] ? `<button class="tag-reset-color" data-action="reset-tag-color" data-tag="${esc(tag)}">${esc(t('resetTagColor'))}</button>` : ''}
+    </span>`;
+    return `<span class="filter-tag">
+      <label><input type="checkbox" data-filter-tag="${esc(tag)}" ${filterTags.includes(tag) ? 'checked' : ''}> ${esc(tag)}</label>
+      <input type="color" class="tag-color-input" data-tag-color="${esc(tag)}" value="${esc(colorOf(tag))}" aria-label="${esc(t('tagColorAria', { tag }))}" title="${esc(t('tagColorAria', { tag }))}">
+      <button class="tag-mini-btn" data-action="edit-tag" data-tag="${esc(tag)}" aria-label="${esc(t('editTagAria', { tag }))}" title="${esc(t('editTagAria', { tag }))}">${lucideIcon('pencil', 12)}</button>
+    </span>`;
+  }).join('');
+  if (editingTag && tagEditFocusPending) {
+    tagEditFocusPending = false;
+    const inp = $('.tag-rename-input');
+    if (inp) { inp.focus(); inp.select(); }
+  }
+}
+
+function cancelTagRename() {
+  if (!editingTag) return;
+  editingTag = null;
+  if (prog()) renderFilterTags(prog());
+}
+
+function renameTag(oldName, newName) {
+  const p = prog(); if (!p) return;
+  const name = String(newName || '').trim();
+  editingTag = null;
+  if (!name || name === oldName) { renderFilterTags(p); return; }
+  filterTags = filterTags.map((tg) => (tg === oldName ? name : tg));
+  mutate(() => {
+    for (const pc of p.pieces) {
+      if ((pc.tags || []).includes(oldName)) {
+        pc.tags = [...new Set(pc.tags.map((tg) => (tg === oldName ? name : tg)))];
+      }
+    }
+    // The colour follows the rename, unless the target tag already
+    // has one of its own (renaming onto an existing tag merges them).
+    if (p.tag_colors?.[oldName]) {
+      if (!p.tag_colors[name]) p.tag_colors[name] = p.tag_colors[oldName];
+      delete p.tag_colors[oldName];
+    }
+  });
+}
+
+function setTagColor(tag, value) {
+  const p = prog(); if (!p || !/^#[0-9a-fA-F]{6}$/.test(value)) return;
+  mutate(() => { p.tag_colors = { ...(p.tag_colors || {}), [tag]: value.toLowerCase() }; });
+}
+
+function resetTagColor(tag) {
+  const p = prog(); if (!p?.tag_colors?.[tag]) return;
+  editingTag = null;
+  mutate(() => { delete p.tag_colors[tag]; });
 }
 
 function renderPieces() {
@@ -226,8 +306,7 @@ function renderPieces() {
   $('#balance-by').value = p.balance_by || 'pieces';
   $('#day-names').value = (p.day_names || []).join(', ');
   syncModeUI(p);
-  const allTags = [...new Set(p.pieces.flatMap((x) => x.tags || []))].sort();  $('#filter-tags').innerHTML = allTags.map((t) =>
-    `<label class="filter-tag"><input type="checkbox" data-filter-tag="${esc(t)}" ${filterTags.includes(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('');
+  renderFilterTags(p);
 }
 
 // Mode-dependent controls: frequency mode shows the cycle settings
@@ -359,7 +438,8 @@ function renderRoutine() {
   const labelHTML = (label) => {
     const pc = pieceByLabel.get(label);
     const m = /^(\[[^\]]*\])\s+(.*)$/.exec(label);
-    const chip = m ? `<span class="cell-tag">${esc(m[1])}</span> ` : '';
+    const chipTag = pc ? (pc.tags || []).find((tg) => (tg.startsWith('Chap.') && tg.includes('Mod.')) || tg === 'Répertoire') : null;
+    const chip = m ? `<span class="cell-tag"${chipTag ? ` style="--tag-color:${esc(colorOf(chipTag))}"` : ''}>${esc(m[1])}</span> ` : '';
     if (!pc?.title) return chip + esc(m ? m[2] : label);
     const composer = pc.composer ? `<span class="piece-composer">${esc(pc.composer)}</span>` : '';
     return `${chip}<span class="piece-title">${esc(pc.title)}</span>${composer}`;
@@ -402,7 +482,13 @@ function renderRoutine() {
   box.innerHTML = `${staleNote}<table class="routine-table"><thead><tr><th></th>${r.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
     <tbody>${r.data.map((row, i) => `<tr><th>${esc(r.indices[i] || '')}</th>${row.map((cell) => cell ? `<td data-piece="${esc(cell)}" data-action="routine-cell">${labelHTML(cell)}</td>` : '<td></td>').join('')}</tr>`).join('')}</tbody></table>
     ${footer}`;
-  const td = r.tag_distribution;
+  // Chart colours resolve at render time (not generation time), so a
+  // colour picked in the filter panel recolours the pinned routine's
+  // chart without regenerating it.
+  const tdRaw = r.tag_distribution;
+  const td = tdRaw?.tags?.length
+    ? { ...tdRaw, tag_colors: Object.fromEntries(tdRaw.tags.map((tg) => [tg, colorOf(tg)])) }
+    : tdRaw;
   if (td?.tags?.length) {
     // Durations by label, for the Duration view of the chart.
     const durByLabel = new Map(p.pieces.map((pc) => [pieceLabel(pc), pc.duration_min || 0]));
@@ -473,6 +559,21 @@ document.addEventListener('mouseout', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && pinnedPiece) { pinnedPiece = null; applyHighlight(null); }
 });
+document.addEventListener('keydown', (e) => {
+  if (!e.target.classList?.contains('tag-rename-input')) return;
+  if (e.key === 'Enter') { e.preventDefault(); renameTag(editingTag, e.target.value); }
+  if (e.key === 'Escape') { e.preventDefault(); cancelTagRename(); }
+  e.stopPropagation();
+});
+document.addEventListener('focusout', (e) => {
+  if (e.target.classList?.contains('tag-rename-input')) cancelTagRename();
+});
+// The rename row's own buttons must not blur the input first (blur
+// cancels the edit) — swallowing pointerdown keeps focus put and
+// the click still lands.
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.filter-tag.editing button')) e.preventDefault();
+});
 
 function renderGroups() {
   const p = prog();
@@ -498,7 +599,19 @@ function renderGroups() {
 
 function render() {
   if (!doc) return;
-  renderPrograms(); renderPieces(); renderRoutine(); renderGroups();
+  renderPrograms(); renderPieces(); renderRoutine(); renderGroups(); renderFooter();
+}
+
+// DeLaClaw-style footer: a tech row (library size, storage backend)
+// over an identity row (project links, copyright).
+function renderFooter() {
+  const fp = $('#footer-programs'); if (!fp || !doc) return;
+  const n = doc.programs.length;
+  fp.textContent = t(n === 1 ? 'footerProgramOne' : 'footerPrograms', { n });
+  const m = prog()?.pieces.length || 0;
+  $('#footer-pieces').textContent = t(m === 1 ? 'footerPieceOne' : 'footerPieces', { n: m });
+  $('#footer-backend').textContent = DEMO ? t('footerBackendDemo')
+    : mode === 'drive' ? t('footerBackendDrive') : t('footerBackendLocal');
 }
 
 // ---------- inline editing (Enter saves, blur/Esc cancels) ----------
@@ -566,7 +679,7 @@ function renderTagsDialog() {
   const qLower = q.toLowerCase();
   // Current tags as chips; × removes the tag from this piece only.
   $('#tags-chips').innerHTML = (piece.tags || []).map((tag) =>
-    `<span class="tag" style="--tag-color:${esc(tagColor(tag))}">${esc(tag)} <button class="tag-remove" data-tag-remove="${esc(tag)}" aria-label="${esc(t('removeTagAria', { tag }))}">×</button></span>`).join('')
+    `<span class="tag" style="--tag-color:${esc(colorOf(tag))}">${esc(tag)} <button class="tag-remove" data-tag-remove="${esc(tag)}" aria-label="${esc(t('removeTagAria', { tag }))}">×</button></span>`).join('')
     || `<span class="muted small">${esc(t('noTagsYet'))}</span>`;
   // All program tags, filtered by the search; ticked when on this piece.
   const allTags = [...new Set(p.pieces.flatMap((x) => x.tags || []))].sort();
@@ -574,7 +687,7 @@ function renderTagsDialog() {
   const createRow = q && !allTags.some((t) => t.toLowerCase() === qLower)
     ? `<button class="tag-option tag-create" data-tag-create="${esc(q)}">${esc(t('createTag', { name: q }))}</button>` : '';
   $('#tags-options').innerHTML = shown.map((t) =>
-    `<button class="tag-option${(piece.tags || []).includes(t) ? ' selected' : ''}" data-tag-toggle="${esc(t)}"><span class="tag-tick" aria-hidden="true">${(piece.tags || []).includes(t) ? '✓' : ''}</span><span class="tag" style="--tag-color:${esc(tagColor(t))}">${esc(t)}</span></button>`).join('')
+    `<button class="tag-option${(piece.tags || []).includes(t) ? ' selected' : ''}" data-tag-toggle="${esc(t)}"><span class="tag-tick" aria-hidden="true">${(piece.tags || []).includes(t) ? '✓' : ''}</span><span class="tag" style="--tag-color:${esc(colorOf(t))}">${esc(t)}</span></button>`).join('')
     + createRow || `<span class="muted small">${esc(t('noMatchingTag'))}</span>`;
 }
 
@@ -813,6 +926,10 @@ document.addEventListener('click', async (e) => {
     case 'connect-drive': { const err = await switchMode('drive');
       if (mode !== 'drive' && err) showDriveError(err); break; }
     case 'toggle-programs': setProgramsCollapsed(!programsCollapsed); break;
+    case 'edit-tag': editingTag = el.dataset.tag; tagEditFocusPending = true; renderFilterTags(prog()); break;
+    case 'confirm-tag-rename': renameTag(editingTag, $('.tag-rename-input')?.value); break;
+    case 'cancel-tag-rename': cancelTagRename(); break;
+    case 'reset-tag-color': resetTagColor(el.dataset.tag); break;
     case 'goto-routine':
       // Skip the pieces list: on the phone the routine is the other
       // view; on desktop it is a smooth scroll past the pieces.
@@ -867,6 +984,11 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   if (!doc) return;
+  // Colour swatches commit on change (the picker closing), never on
+  // input: committing mid-pick would re-render and destroy the input
+  // the picker is anchored to.
+  const tc = e.target.closest('[data-tag-color]');
+  if (tc) { setTagColor(tc.dataset.tagColor, tc.value); return; }
   if (e.target.id === 'hide-zero') { hideZero = e.target.checked; renderPieces(); }
   if (e.target.id === 'tag-dist-mode') { chartMode = e.target.checked ? 'duration' : 'count'; renderRoutine(); }
   if (e.target.id === 'schedule-mode') {

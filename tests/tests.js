@@ -192,7 +192,7 @@ check('parts: inventory, settings content, done marks in the day part', () => {
     ['day_to_day.json', 'day_to_day.json', 'pieces.json', 'pieces.json', 'program.json', 'program.json', 'routine.json', 'routine.json', 'settings.json']);
   const settings = parts[0].body;
   assert.equal(settings.kind, 'settings');
-  assert.equal(settings.schema_version, '2.0.0');
+  assert.equal(settings.schema_version, '2.1.0');
   assert.equal(settings.current_program_id, doc.current_program_id);
   assert.deepEqual(settings.programs.map((p) => p.name), ['One', 'Two']);
   // Per-device preferences (table vs day-by-day view) are NOT data:
@@ -246,22 +246,39 @@ check('parts: missing parts degrade to empty defaults', () => {
   const reloaded = await createLocalAdapter().load();
   check('local adapter: v1 migration + per-part saves', () => {
     assert.equal(loaded.programs[0].name, 'Solo');
-    assert.ok(store.has('practiae-gdrive:v2.0.0:settings'));
-    assert.ok(store.has(`practiae-gdrive:v2.0.0:pieces:${docIn.programs[0].id}`));
+    assert.ok(store.has('practiae-gdrive:v2.1.0:settings'));
+    assert.ok(store.has(`practiae-gdrive:v2.1.0:pieces:${docIn.programs[0].id}`));
     assert.ok(store.has('practiae-gdrive:v1')); // v1 key kept as backup
-    assert.deepEqual(writes, [`practiae-gdrive:v2.0.0:day:${docIn.programs[0].id}`]);
+    assert.deepEqual(writes, [`practiae-gdrive:v2.1.0:day:${docIn.programs[0].id}`]);
     assert.equal(reloaded.programs[0].selected_day, 1);
   });
   // The interim key generation (v2:, shipped for a few hours with the
-  // schema stamped as a bare number) migrates to the v2.0.0: keys.
+  // schema stamped as a bare number) migrates to the current keys.
   store.clear();
   const { splitDoc: splitForSeed, partJson: jsonForSeed } = await import('../js/parts.js');
   for (const part of splitForSeed(docIn)) store.set(`practiae-gdrive:v2:${part.key}`, jsonForSeed(part.body));
   const interimLoaded = await createLocalAdapter().load();
-  check('local adapter: interim v2: keys migrate to v2.0.0:', () => {
+  check('local adapter: interim v2: keys migrate to v2.1.0:', () => {
     assert.equal(interimLoaded.programs[0].name, 'Solo');
-    assert.ok(store.has('practiae-gdrive:v2.0.0:settings'));
+    assert.ok(store.has('practiae-gdrive:v2.1.0:settings'));
     assert.ok(![...store.keys()].some((k) => k.startsWith('practiae-gdrive:v2:')));
+  });
+  // The previous schema version's keys (v2.0.0:, the keys embed the
+  // version) migrate the same way when 2.1.0 lands.
+  store.clear();
+  for (const part of splitForSeed(docIn)) store.set(`practiae-gdrive:v2.0.0:${part.key}`, jsonForSeed(part.body));
+  const legacyLoaded = await createLocalAdapter().load();
+  check('local adapter: v2.0.0 keys migrate to v2.1.0:', () => {
+    assert.equal(legacyLoaded.programs[0].name, 'Solo');
+    assert.ok(store.has('practiae-gdrive:v2.1.0:settings'));
+    assert.ok(![...store.keys()].some((k) => k.startsWith('practiae-gdrive:v2.0.0:')));
+  });
+  // Tag colour overrides (2.1): valid #rrggbb kept (lowercased),
+  // malformed values dropped, overrides for dead tags pruned.
+  check('store: tag_colors sanitised and pruned', () => {
+    const d = normaliseDoc({ programs: [{ name: 'T', pieces: [{ title: 'A', tags: ['Gammes'] }],
+      tag_colors: { Gammes: '#FF0000', Ghost: '#00ff00', Bad: 'red' } }] });
+    assert.deepEqual(d.programs[0].tag_colors, { Gammes: '#ff0000' });
   });
   delete globalThis.localStorage;
 }

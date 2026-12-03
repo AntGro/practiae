@@ -4,14 +4,14 @@
 // touches the real local data or Drive.
 //
 // The document is stored split into parts (see js/parts.js), one
-// storage key per part: `<base>:v2.0.0:settings`,
-// `<base>:v2.0.0:pieces:<programId>`, … — the key segment is the
+// storage key per part: `<base>:v2.1.0:settings`,
+// `<base>:v2.1.0:pieces:<programId>`, … — the key segment is the
 // schema version (x.y.z). Older generations migrate on first load:
-// the interim `<base>:v2:` keys (briefly shipped 2 Dec 2026 with the
-// version stamped as a bare number) are copied to the current keys
-// and removed; a v1 document (one key, `<base>:v1`) is split into
-// parts and its key left untouched as a backup, removed only by
-// clearLocalData().
+// the previous version's keys (v2.0.0) and the interim `<base>:v2:`
+// keys (briefly shipped 2 Dec 2026 with the version stamped as a
+// bare number) are copied to the current keys and removed; a v1
+// document (one key, `<base>:v1`) is split into parts and its key
+// left untouched as a backup, removed only by clearLocalData().
 
 import { splitDoc, assembleDoc, partJson, partKey } from '../parts.js';
 import { SCHEMA_VERSION } from '../config.js';
@@ -23,6 +23,7 @@ export const DEMO_KEY = `${DEMO_BASE}:v1`;
 
 const keyFor = (base, key) => `${base}:v${SCHEMA_VERSION}:${key}`;
 const interimKeyFor = (base, key) => `${base}:v2:${key}`;
+const legacyKeyFor = (base, key) => `${base}:v2.0.0:${key}`;
 const PART_KINDS = ['program', 'pieces', 'routine', 'day'];
 
 export function createLocalAdapter(base = BASE) {
@@ -56,6 +57,20 @@ export function createLocalAdapter(base = BASE) {
       try {
         const current = loadFrom(keyFor, written);
         if (current) return current;
+        // Previous schema version's keys: same part layout, older key
+        // generation. The written-baseline is NOT carried over, so
+        // the save below re-writes every part under the current keys.
+        const legacy = loadFrom(legacyKeyFor, new Map());
+        if (legacy) {
+          await this.save(legacy);
+          const doomed = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(`${base}:v2.0.0:`)) doomed.push(k);
+          }
+          doomed.forEach((k) => localStorage.removeItem(k));
+          return legacy;
+        }
         // Interim v2: keys: same part layout, older key generation.
         // The written-baseline is NOT carried over, so the save below
         // re-writes every part under the current keys.
