@@ -69,7 +69,25 @@ let groupDraft = { kind: null, selected: new Set() };
 function setStatus(state, detail = '') {
   saveState = { state, detail };
   const el = $('#save-status');
-  if (el) { el.textContent = state === 'saving' ? t('statusSaving') : state === 'error' ? t('saveFailed', { detail }) : detail || t('statusSaved'); el.dataset.state = state; }
+  if (el) {
+    const drive = mode === 'drive' && !DEMO;
+    let icon = '';
+    let text;
+    if (state === 'saving') { icon = 'loader-circle'; text = t('statusSaving'); }
+    else if (state === 'error') { icon = 'circle-alert'; text = t('saveFailed', { detail }); }
+    else {
+      icon = 'check';
+      text = detail || t('statusSaved');
+      // A Drive save is async (debounce + upload), so "done" needs to
+      // be unmistakable: a check, a green badge, a completion flash
+      // (CSS) and the time the save landed.
+      if (drive) text += ` · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    }
+    el.innerHTML = `${icon ? lucideIcon(icon, 14) : ''}<span>${esc(text)}</span>`;
+    el.dataset.state = state;
+    el.classList.remove('save-flash');
+    if (state === 'saved' && drive) { void el.offsetWidth; el.classList.add('save-flash'); }
+  }
   const badge = $('#mode-badge');
   if (badge) badge.textContent = DEMO ? t('badgeDemo') : mode === 'drive' ? t('badgeDrive', { folder: driveFolderName() }) : t('badgeLocal');
 }
@@ -949,4 +967,16 @@ async function boot() {
   setStatus('saved', DEMO ? t('statusDemo') : mode === 'drive' ? t('statusLoadedFromDrive') : t('statusSavedLocally'));
   render();
 }
+// Exit policy (as in DeLaClaw): a change made just before the tab is
+// hidden or closed must not die inside the Drive save debounce —
+// flush the pending save instead. Non-interactive: an expiring token
+// must never redirect a closing tab to sign-in; the change then waits
+// for the next session's save like any other failed save.
+function flushOnExit() {
+  if (DEMO || mode !== 'drive' || !doc || !adapter.flush) return;
+  adapter.flush(doc, false).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushOnExit(); });
+window.addEventListener('pagehide', flushOnExit);
+
 boot();

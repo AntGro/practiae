@@ -2,23 +2,23 @@
 :root {
   --bg: #f7f5f2; --surface: #ffffff; --surface2: #efeae6;
   --text: #1c1a17; --muted: #6b6560; --border: #ddd6cf;
-  --accent: #5a178a; --accent2: #7a4212; --danger: #b3261e;
+  --accent: #5a178a; --accent2: #7a4212; --danger: #b3261e; --success: #1e7d32;
   --radius: 10px; --radius-lg: 16px;
   --shadow-color: rgba(28, 26, 23, .10);
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #171512; --surface: #221f1c; --surface2: #2e2a26;
-    --text: #f0ebe6; --muted: #a89f96; --border: #3d3833; --accent: #c9a0e8; --accent2: #e0a878;
+    --text: #f0ebe6; --muted: #a89f96; --border: #3d3833; --accent: #c9a0e8; --accent2: #e0a878; --danger: #e88a84; --success: #7bc98a;
     --shadow-color: rgba(0, 0, 0, .5); }
 }
 /* Manual theme override (Settings): beats the media query above by
    specificity, so an explicit Light/Dark wins over the OS preference,
    and System (no data-theme) falls back to it. */
 html[data-theme="dark"] { --bg: #171512; --surface: #221f1c; --surface2: #2e2a26;
-  --text: #f0ebe6; --muted: #a89f96; --border: #3d3833; --accent: #c9a0e8; --accent2: #e0a878;
+  --text: #f0ebe6; --muted: #a89f96; --border: #3d3833; --accent: #c9a0e8; --accent2: #e0a878; --danger: #e88a84; --success: #7bc98a;
   --shadow-color: rgba(0, 0, 0, .5); }
 html[data-theme="light"] { --bg: #f7f5f2; --surface: #ffffff; --surface2: #efeae6;
-  --text: #1c1a17; --muted: #6b6560; --border: #ddd6cf; --accent: #5a178a; --accent2: #7a4212;
+  --text: #1c1a17; --muted: #6b6560; --border: #ddd6cf; --accent: #5a178a; --accent2: #7a4212; --danger: #b3261e; --success: #1e7d32;
   --shadow-color: rgba(28, 26, 23, .10); }
 html[data-theme="dark"] .routine-table td.piece-highlight { background: color-mix(in srgb, #4a6fd6 28%, transparent); }
 html[data-theme="dark"] .routine-table td.exclusion-highlight { background: color-mix(in srgb, #c65a2e 28%, transparent); }
@@ -85,9 +85,21 @@ h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
 .settings-gear { margin-top: 1rem; }
 .btn.active { outline: 2px solid var(--accent); }
 .btn:disabled { opacity: .5; cursor: wait; }
-.badge { background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: .2rem .6rem; font-size: .85rem; font-weight: 500; }
+.badge { background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: .2rem .6rem; font-size: .85rem; font-weight: 500; display: inline-flex; align-items: center; gap: .35rem; }
+.badge .lucide-icon { flex: none; }
 .badge[data-state="error"] { color: var(--danger); border-color: var(--danger); }
-.badge[data-state="saving"] { opacity: .7; }
+.badge[data-state="saving"] { color: var(--accent); border-color: var(--accent); }
+.badge[data-state="saving"] .lucide-icon { animation: save-spin .9s linear infinite; }
+.badge[data-state="saved"] { color: var(--success); border-color: color-mix(in srgb, var(--success) 45%, var(--border)); }
+.badge.save-flash { animation: save-flash 1.6s ease-out; }
+@keyframes save-spin { to { transform: rotate(360deg); } }
+@keyframes save-flash {
+  0% { background: color-mix(in srgb, var(--success) 32%, var(--surface2)); }
+  100% { background: var(--surface2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge[data-state="saving"] .lucide-icon, .badge.save-flash { animation: none; }
+}
 .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: .75rem 0; }
 .row .grow { flex: 1; }
 label { font-size: .9rem; }

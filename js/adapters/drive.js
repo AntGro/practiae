@@ -497,10 +497,10 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
       return null;
     },
     async save(doc) { scheduleSave(doc); },
-    async flush(doc) {
+    async flush(doc, interactive = true) {
       clearTimeout(saveTimer);
       pendingDoc = null;
-      const token = await getDriveToken(clientId, true);
+      const token = await getDriveToken(clientId, interactive);
       await ensureRoot(token);
       await saveNow(token, doc);
     },
