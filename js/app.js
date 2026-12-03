@@ -624,6 +624,12 @@ async function switchMode(next) {
 function syncModeLabel() {
   const ml = $('#mode-label');
   if (ml) ml.textContent = DEMO ? t('modeDemoSuffix') : mode;
+  // The installed PWA opens the app directly (no hero), so local mode
+  // must offer the Drive connection in-app — the sidebar button is
+  // that path. It exists only in local mode: Drive mode is already
+  // connected, the demo has no Drive at all.
+  const cb = $('#connect-drive-btn');
+  if (cb) cb.style.display = (!DEMO && mode === 'local') ? '' : 'none';
 }
 
 // Drive sign-in failure at boot: show the reason in a persistent banner
@@ -763,6 +769,8 @@ document.addEventListener('click', async (e) => {
     case 'retry-drive': { hideDriveError(); const err = await switchMode('drive');
       // switchMode returns the raw failure message (the save status adds
       // a "Save failed: " prefix, which does not belong in the banner).
+      if (mode !== 'drive' && err) showDriveError(err); break; }
+    case 'connect-drive': { const err = await switchMode('drive');
       if (mode !== 'drive' && err) showDriveError(err); break; }
     case 'dismiss-drive-error': hideDriveError(); break;
     case 'open-settings': $('#settings-dialog').showModal(); break;

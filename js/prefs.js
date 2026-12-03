@@ -211,7 +211,7 @@ export const STRINGS = {
   renameProgram: { en: 'Rename', fr: 'Renommer', es: 'Renombrar' },
   duplicateProgram: { en: 'Duplicate', fr: 'Dupliquer', es: 'Duplicar' },
   deleteProgram: { en: 'Delete', fr: 'Supprimer', es: 'Eliminar' },
-  modeNote: { en: 'Drive stores one file, practiae.json, in a Practiae / PractiaeDev folder — never your whole Drive.', fr: 'Drive stocke un seul fichier, practiae.json, dans un dossier Practiae / PractiaeDev — jamais tout votre Drive.', es: 'Drive guarda un solo archivo, practiae.json, en una carpeta Practiae / PractiaeDev, nunca todo tu Drive.' },
+  modeNote: { en: 'Drive stores your data as a few small files in a Practiae folder of your Drive — the rest of your Drive is never touched.', fr: 'Drive stocke vos données dans quelques petits fichiers, dans un dossier Practiae de votre Drive — le reste de votre Drive n’est jamais touché.', es: 'Drive guarda tus datos en unos pocos archivos pequeños, en una carpeta Practiae de tu Drive; el resto de tu Drive nunca se toca.' },
   modeLabel: { en: 'Mode:', fr: 'Mode :', es: 'Modo:' },
   subtitle: { en: 'Spaced practice routines — front-only, your data in your Drive', fr: 'Routines de pratique espacée — 100 % local, vos données dans votre Drive', es: 'Rutinas de práctica espaciada: solo front-end, tus datos en tu Drive' },
   thTitle: { en: 'Title', fr: 'Titre', es: 'Título' },

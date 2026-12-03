@@ -280,6 +280,26 @@ try {
     `uploads=${fakeB.uploads}`);
   await driveFresh.close();
 
+  // Scenario C: the installed-PWA entry path. The PWA opens app.html
+  // directly (no hero), so a local-mode user must be able to connect
+  // Drive from inside the app: the sidebar button signs in and uploads
+  // the local document, then hides.
+  const fakeC = makeFakeDrive(null);
+  const connectPage = await browser.newPage();
+  await connectPage.goto(`${ROOT}app.html?mode=local`, { waitUntil: 'networkidle' });
+  await connectPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  check('connect: local mode offers the Drive connect button',
+    await connectPage.locator('#connect-drive-btn').isVisible());
+  await fakeC.install(connectPage);
+  await connectPage.click('#connect-drive-btn');
+  await fakeC.waitFor(connectPage, () => fakeC.byName('settings.json').length === 1, 'connect to upload the local doc');
+  check('connect: clicking Connect signs in and uploads the local doc to Drive',
+    ((await connectPage.textContent('#mode-badge')) || '').includes('Google Drive') &&
+    fakeC.byName('pieces.json').length === 1 && fakeC.byName('day_to_day.json').length === 1);
+  check('connect: connect button hides once in Drive mode',
+    !(await connectPage.locator('#connect-drive-btn').isVisible()));
+  await connectPage.close();
+
   // Boot window: the static buttons are clickable while the document is
   // still loading (in Drive mode that window spans the sign-in round
   // trip). Holding the seed fetch open and clicking must not throw —
@@ -325,6 +345,8 @@ try {
     (await page.locator('.brand-logo[href="index.html"]').count()) === 1);
   check('settings is a gear button in the sidebar',
     (await page.locator('.settings-gear[data-action="open-settings"]').count()) === 1);
+  check('demo: no Drive connect button (the demo has no Drive)',
+    !(await page.locator('#connect-drive-btn').isVisible()));
   check('program "Toutes les pièces" listed', (await page.textContent('#program-list'))?.includes('Toutes les pièces'));
   const rows = await page.locator('#pieces-body tr').count();
   check('98 piece rows', rows === 98, `got ${rows}`);
