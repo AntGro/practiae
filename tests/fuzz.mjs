@@ -66,7 +66,7 @@ async function snapshot(page) {
   return page.evaluate(([base, mobile]) => {
     // Schema v2 stores the document split into per-part keys; this
     // reassembles it exactly as js/parts.js assembleDoc does.
-    const get = (k) => JSON.parse(localStorage.getItem(`${base}:v2.0.0:${k}`) || 'null');
+    const get = (k) => JSON.parse(localStorage.getItem(`${base}:v2.1.0:${k}`) || 'null');
     const settings = get('settings');
     let doc = null;
     if (settings) {
@@ -350,7 +350,7 @@ const ACTIONS = [
   { id: 'switch-program', when: (s) => s.programs > 1,
     async run(page, snap) {
       const other = snap.doc.programs.find((p) => p.id !== snap.currentId);
-      await page.locator(`[data-action="switch-program"][data-id="${other.id}"]`).click();
+      await page.locator(`#program-list [data-action="switch-program"][data-id="${other.id}"]`).click();
       return { predict: `current program -> "${other.name}"`,
         verify: (b, a) => a.currentId !== other.id ? `current is ${a.currentId}` : a.currentName !== other.name ? `title shows "${a.currentName}"` : null };
     } },
