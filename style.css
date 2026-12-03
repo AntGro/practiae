@@ -88,14 +88,29 @@ h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
    header; on desktop the panel also narrows to a rail (grid track
    shrinks, title and gear go) so the workspace gets the room back. */
 @media (min-width: 801px) {
-  .programs { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; }
+  .programs { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; transition: padding .25s ease; }
+  .layout { transition: grid-template-columns .25s ease; }
   body.programs-collapsed .layout { grid-template-columns: 60px 1fr; }
-  body.programs-collapsed .programs { padding: .6rem .35rem; }
-  body.programs-collapsed .programs-head { justify-content: center; }
+  body.programs-collapsed .programs { padding: .6rem .35rem; display: flex; flex-direction: column; align-items: center; }
+  body.programs-collapsed .programs-head { justify-content: center; width: 100%; }
   body.programs-collapsed .programs-head h2,
   body.programs-collapsed .settings-gear { display: none; }
+  body.programs-collapsed #program-list { display: none; }
+  body.programs-collapsed #program-rail { display: flex; flex-direction: column; gap: 6px; margin-top: .75rem; margin-bottom: 0; animation: rail-in .22s ease both; }
+  @keyframes rail-in { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
 }
-body.programs-collapsed .programs > *:not(.programs-head) { display: none; }
+/* Collapsing hides the panel's working sections, but never the way to
+   switch programs: the rail tiles on desktop, the chip row on mobile. */
+body.programs-collapsed .programs > *:not(.programs-head):not(#program-rail):not(#program-list) { display: none; }
+.programs .program-rail { display: none; list-style: none; padding: 0; margin: 0; }
+.program-rail-item { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.program-rail-item:hover { border-color: var(--accent); }
+.program-rail-item.active { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+@media (max-width: 800px) {
+  body.programs-collapsed #program-rail { display: none; }
+}
+#routine-view { scroll-margin-top: 76px; }
+[data-action="goto-routine"] { display: inline-flex; align-items: center; gap: .35rem; }
 .btn { background: var(--surface); color: var(--text); border: 1px solid var(--border);
   border-radius: 8px; padding: .45rem .8rem; cursor: pointer; font: inherit; font-weight: 600; }
 .btn:hover { background: var(--surface2); }
@@ -123,6 +138,8 @@ body.programs-collapsed .programs > *:not(.programs-head) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .badge[data-state="saving"] .lucide-icon, .badge.save-flash { animation: none; }
+  .layout, .programs { transition: none; }
+  body.programs-collapsed #program-rail { animation: none; }
 }
 .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: .75rem 0; }
 .row .grow { flex: 1; }

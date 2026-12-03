@@ -302,14 +302,24 @@ try {
 
   // Programs panel: anchored + collapsible. The toggle hides the
   // panel body, the state persists across a reload (per-device
-  // preference), and toggling again restores it.
+  // preference), and toggling again restores it. Collapsed must not
+  // strand the user: the desktop rail still switches programs, and
+  // the 'Go to routine' button jumps past the pieces list.
   const panelPage = await browser.newPage();
   await panelPage.goto(`${ROOT}app.html?mode=local`, { waitUntil: 'networkidle' });
   await panelPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await panelPage.click('[data-action="add-program"]');
+  await panelPage.waitForFunction(() => document.querySelectorAll('#program-list .program-item').length === 2);
+  const firstProgramId = await panelPage.locator('#program-list .program-item').first().getAttribute('data-id');
   await panelPage.click('#programs-toggle');
   check('panel: toggle collapses the panel body',
     (await panelPage.evaluate(() => document.body.classList.contains('programs-collapsed'))) &&
-    !(await panelPage.locator('#program-list').isVisible()));
+    !(await panelPage.locator('#program-list').isVisible()) &&
+    (await panelPage.locator('#program-rail').isVisible()));
+  await panelPage.locator(`#program-rail .program-rail-item[data-id="${firstProgramId}"]`).click();
+  check('panel: the collapsed rail still switches programs',
+    (await panelPage.locator('#program-title').textContent()) === 'Toutes les pièces' &&
+    (await panelPage.locator('#program-rail .program-rail-item.active').getAttribute('data-id')) === firstProgramId);
   await panelPage.reload({ waitUntil: 'networkidle' });
   await panelPage.waitForSelector('#pieces-body tr', { timeout: 15000, state: 'attached' });
   check('panel: collapsed state persists across reload',
@@ -318,7 +328,31 @@ try {
   check('panel: toggle expands it back',
     !(await panelPage.evaluate(() => document.body.classList.contains('programs-collapsed'))) &&
     (await panelPage.locator('#program-list').isVisible()));
+  await panelPage.evaluate(() => window.scrollTo(0, 0));
+  await panelPage.click('[data-action="goto-routine"]');
+  // The page is ~8000px tall; the smooth scroll needs a moment to land.
+  await panelPage.waitForFunction(() => {
+    const r = document.querySelector('#routine-view').getBoundingClientRect();
+    return window.scrollY > 200 && r.top >= -10 && r.top < window.innerHeight;
+  }, { timeout: 6000 }).catch(() => {});
+  check('panel: Go to routine scrolls past the pieces to the routine',
+    await panelPage.evaluate(() => {
+      const r = document.querySelector('#routine-view').getBoundingClientRect();
+      return window.scrollY > 200 && r.top >= -10 && r.top < window.innerHeight;
+    }));
   await panelPage.close();
+
+  // Mobile, collapsed: the program chip row stays, so switching is
+  // still one tap; the rest of the panel body hides.
+  const panelMobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await panelMobile.goto(`${ROOT}app.html?mode=local`, { waitUntil: 'networkidle' });
+  await panelMobile.waitForSelector('#pieces-body tr', { timeout: 15000, state: 'attached' });
+  await panelMobile.click('#programs-toggle');
+  check('panel: on mobile the collapsed panel keeps the program chips',
+    (await panelMobile.evaluate(() => document.body.classList.contains('programs-collapsed'))) &&
+    (await panelMobile.locator('#program-list').isVisible()) &&
+    !(await panelMobile.locator('.programs-add').isVisible()));
+  await panelMobile.close();
 
   // Boot window: the static buttons are clickable while the document is
   // still loading (in Drive mode that window spans the sign-in round
