@@ -404,6 +404,12 @@ function renderRoutine() {
       ${tagChartHTML({ tagDistribution: td, columns: r.columns, mode: chartMode, dayTotals })}
       ${tagChartLegendHTML(td, chartMode)}`;
   } else { $('#tag-chart').innerHTML = ''; }
+  // A re-render rebuilds the table and with it the highlight classes —
+  // re-apply the pin, or the pin would silently stop showing while
+  // pinnedPiece is still set (clicking the cell again then looks dead,
+  // and the highlight classes stop reflecting the pin state).
+  // applyHighlight is a no-op without a table and clears when unpinned.
+  applyHighlight(pinnedPiece);
 }
 
 // ---------- routine cell highlighting (port of the Flask app) ----------
