@@ -15,6 +15,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f2">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171512">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Practiae">
+<script src="js/sw-register.js" defer></script>
 </head>
 <body>
 <header class="topbar">
@@ -156,6 +165,7 @@
   <label class="setting-field drive-only"><span data-i18n="clientIdLabel">Google OAuth client id</span>
     <input id="setting-client-id" type="text" size="60">
   </label>
+  <div class="setting-field drive-only" id="drive-account-row"><span data-i18n="driveAccountLabel">Google Drive account</span><strong id="setting-drive-account">—</strong></div>
   <p class="muted small" data-i18n="clientIdHelp">Default is DeLaClaw's client. If Google rejects this origin, create a Web OAuth client for Practiae in Google Cloud Console, add this origin as an authorised JavaScript origin, enable the Drive API, and paste its client id here.</p>
   <div class="row">
     <button class="btn primary" data-action="save-settings" data-i18n="saveBtn">Save</button>

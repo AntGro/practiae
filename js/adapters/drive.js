@@ -65,6 +65,21 @@ export function clearDriveToken() {
   try { sessionStorage.removeItem(TOKEN_KEY); } catch {}
 }
 
+// Google account email for login_hint — persisted in localStorage
+// (survives PWA restarts, unlike the sessionStorage token) so re-auth
+// can skip the account chooser. Same pattern as DeLaClaw's
+// claw_drive_email. It is a hint only, never an identity check.
+const EMAIL_KEY = 'practiae_drive_email';
+export function getStoredDriveEmail() {
+  try { return localStorage.getItem(EMAIL_KEY) || ''; } catch { return ''; }
+}
+export function storeDriveEmail(email) {
+  try { if (email) localStorage.setItem(EMAIL_KEY, email); } catch {}
+}
+export function clearDriveEmail() {
+  try { localStorage.removeItem(EMAIL_KEY); } catch {}
+}
+
 // Turn a sign-in failure into a message the user can act on. The origin
 // hint belongs only to origin errors — a blocked popup is not an origin
 // problem, and "Save failed" never applies to a sign-in at all.
@@ -155,6 +170,10 @@ export async function getDriveToken(clientId, interactive = true) {
     include_granted_scopes: 'true',
     state,
   });
+  // With the account cached from a previous sign-in, Google can skip
+  // the account chooser (the painful step inside an installed PWA).
+  const hint = getStoredDriveEmail();
+  if (hint) params.set('login_hint', hint);
   location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
   // The page is navigating away; this promise never settles.
   return new Promise(() => {});
@@ -462,6 +481,13 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
     label: 'Google Drive',
     async load() {
       const token = await getDriveToken(clientId, true);
+      // Cache the account address for login_hint on future re-auth
+      // (DeLaClaw does the same) — non-fatal: the hint just stays
+      // unavailable if this fails.
+      try {
+        const about = await (await driveFetch(token, 'https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).json();
+        if (about.user?.emailAddress) storeDriveEmail(about.user.emailAddress);
+      } catch { /* hint only */ }
       await ensureRoot(token);
       const tree = await listTree(token);
       const settingsFile = tree.files.find((f) => f.name === SETTINGS_FILE);

@@ -12,7 +12,7 @@ import { formatDuration, parseDuration, freqDays, snapPerc, freqLabel, durationF
 import { t, setLang, getLang, setTheme, getTheme, applyTheme, STRINGS, LANGS } from '../js/prefs.js';
 import { signInErrorMessage, parseRedirectHash } from '../js/adapters/drive.js';
 import { splitDoc, assembleDoc } from '../js/parts.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
 const mkPiece = (over) => ({ id: over.id ?? `p${over.rank}`, rank: over.rank, title: over.title ?? `Piece ${over.rank}`,
   composer: over.composer ?? '', perc: over.perc ?? 100, tags: over.tags ?? [], day_pattern: over.day_pattern ?? null,
@@ -667,6 +667,26 @@ check('drive: redirect return fragment parses token and error', () => {
 check('prefs: theme defaults to system and rejects unknown values', () => {  assert.equal(getTheme(), 'system'); // no localStorage in node
   setTheme('dark'); applyTheme('dark');
   assert.equal(getTheme(), 'system'); // setTheme persists only where localStorage exists
+});
+
+// PWA shell integrity (DeLaClaw's discipline): cache.addAll fails the
+// whole install if any precache URL 404s, and a shell file missing
+// from the list silently never works offline — so the list must be
+// exactly the shell.
+check('pwa: service worker precache list is exact and complete', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const block = sw.slice(sw.indexOf('PRECACHE_URLS'), sw.indexOf('];', sw.indexOf('PRECACHE_URLS')));
+  const urls = [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]).filter((u) => u !== './');
+  for (const u of urls) assert.ok(existsSync(new URL('../' + u, import.meta.url)), `precached file missing on disk: ${u}`);
+  const jsFiles = [...readdirSync(new URL('../js', import.meta.url)),
+    ...readdirSync(new URL('../js/adapters', import.meta.url)).map((f) => 'adapters/' + f)]
+    .filter((f) => f.endsWith('.js')).map((f) => 'js/' + f);
+  for (const f of jsFiles) assert.ok(urls.includes(f), `shell file not precached: ${f}`);
+  for (const f of ['index.html', 'app.html', 'demo.html', 'style.css', 'manifest.webmanifest', 'logo.svg', 'data/default_routine.json'])
+    assert.ok(urls.includes(f), `shell file not precached: ${f}`);
+  const manifest = JSON.parse(readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(manifest.name, 'Practiae');
+  for (const icon of manifest.icons) assert.ok(existsSync(new URL('../' + icon.src, import.meta.url)), `manifest icon missing: ${icon.src}`);
 });
 
 console.log(`\n${passed} tests passed`);

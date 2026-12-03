@@ -22,6 +22,21 @@ try {
   const welcome = await browser.newPage();
   await welcome.goto(ROOT, { waitUntil: 'networkidle' });
   check('welcome: original logo reused', (await welcome.locator('img.welcome-logo-img[src="logo.svg"]').count()) === 1);
+  // PWA: manifest linked and valid, service worker registered and in
+  // control, icons resolve. (The first registration reloads the page
+  // once via controllerchange — the wait below spans that reload.)
+  check('pwa: manifest linked', (await welcome.locator('link[rel="manifest"]').count()) === 1);
+  const manifestRes = await welcome.request.get(ROOT + 'manifest.webmanifest');
+  const manifestJson = manifestRes.ok() ? await manifestRes.json() : {};
+  check('pwa: manifest names the app with 3 icons',
+    manifestJson.name === 'Practiae' && (manifestJson.icons || []).length === 3);
+  await welcome.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 15000 }).catch(() => {});
+  check('pwa: service worker registered and controlling',
+    await welcome.evaluate(() => !!navigator.serviceWorker?.controller));
+  check('pwa: app icons resolve',
+    (await welcome.request.get(ROOT + 'icons/icon-512.png')).ok() &&
+    (await welcome.request.get(ROOT + 'icons/icon-maskable-512.png')).ok() &&
+    (await welcome.request.get(ROOT + 'icons/apple-touch-icon.png')).ok());
   check('welcome: Drive choice uses the Google Drive brand logo',
     (await welcome.locator('.choice-card[href="app.html?drive=1"] img[src="icons/brand/googledrive.svg"]').count()) === 1);
   check('welcome: demo choice links to demo.html',
@@ -126,6 +141,7 @@ try {
         const json = (obj, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(obj) });
         const idMatch = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/);
         const upMatch = url.pathname.match(/^\/upload\/drive\/v3\/files(?:\/([^/]+))?$/);
+        if (url.pathname === '/drive/v3/about') return json({ user: { emailAddress: 'fake@example.com' } });
         if (url.pathname === '/drive/v3/files' && req.method() === 'GET') {
           const q = url.searchParams.get('q') || '';
           const nameQ = q.match(/name='([^']+)'/);
@@ -192,6 +208,12 @@ try {
     fakeA.byName('routine.json').length === 1 && fakeA.byName('day_to_day.json').length === 1 &&
     fakeA.byName('settings.json')[0].body.schema_version === '2.0.0' &&
     !((await driveOk.textContent('#mode-badge')) || '').includes('Local'));
+  check('drive: account address cached for login_hint (DeLaClaw pattern)',
+    (await driveOk.evaluate(() => localStorage.getItem('practiae_drive_email'))) === 'fake@example.com');
+  await driveOk.click('[data-action="open-settings"]');
+  check('drive: settings shows the connected account',
+    (await driveOk.locator('#setting-drive-account').textContent()) === 'fake@example.com');
+  await driveOk.click('#settings-dialog [data-action="close-dialog"]');
   const waitUploadCount = async (fake, page, n) => { for (let i = 0; i < 60 && fake.uploads.length < n; i++) await page.waitForTimeout(250); };
   fakeA.uploads.length = 0;
   await driveOk.locator('[data-action="add-piece"]').click();

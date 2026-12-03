@@ -12,7 +12,7 @@ import { buildSession, todayStr, dueLabel, lastPlayedById, playedIdsOn, formatDa
 import { pieceLabel, tagColor, parseDayPattern } from './generate.js';
 import { generateOptimizedRoutine } from './optimize.js';
 import { createLocalAdapter, DEMO_BASE, clearLocalData } from './adapters/local.js';
-import { createDriveAdapter, getDriveToken, clearDriveToken, driveRedirectPending } from './adapters/drive.js';
+import { createDriveAdapter, getDriveToken, clearDriveToken, clearDriveEmail, getStoredDriveEmail, driveRedirectPending } from './adapters/drive.js';
 import { tagChartHTML, tagChartLegendHTML } from './chart.js';
 import { t, getLang, setLang, getTheme, setTheme, applyTheme, applyStaticI18n } from './prefs.js';
 import { lucideIcon } from './icons.js';
@@ -648,6 +648,7 @@ async function deleteMyData() {
   } catch (e) { setStatus('error', t('deleteFailed', { detail: String(e.message || e) })); return; }
   if (adapter.destroy) adapter.destroy();
   clearDriveToken();
+  clearDriveEmail();
   clearLocalData();
   try { localStorage.removeItem('practiae:mode'); } catch {}
   location.href = 'index.html';
@@ -932,6 +933,8 @@ async function boot() {
   });
   if (DEMO) document.body.classList.add('demo');
   $('#setting-client-id').value = clientId;
+  $('#setting-drive-account').textContent = getStoredDriveEmail() || '—';
+  $('#drive-account-row').style.display = (mode === 'drive' && !DEMO) ? '' : 'none';
   $('#setting-theme').value = getTheme();
   $('#setting-language').value = getLang();
   try {
@@ -941,6 +944,8 @@ async function boot() {
         (remoteDoc) => { doc = normaliseDoc(remoteDoc); render(); setStatus('saved', t('statusUpdatedFromDrive')); });
       const remote = await adapter.load();
       doc = remote ? normaliseDoc(remote) : null;
+      // The load may have just refreshed the cached account address.
+      $('#setting-drive-account').textContent = getStoredDriveEmail() || '—';
     } else {
       doc = normaliseDoc(await adapter.load());
     }
