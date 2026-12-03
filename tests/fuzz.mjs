@@ -523,15 +523,32 @@ const ACTIONS = [
     } },
   { id: 'routine-cell-pin', when: (s) => s.routine && !MOBILE,
     async run(page, snap) {
+      // Read the pin state from the app, not from the harness's own
+      // bookkeeping: park the mouse off the table first — the mouseout
+      // re-applies the pinned highlight (or clears it), so the count
+      // then is exactly the pin state. The old code trusted a
+      // module-level pinnedLabel that drifted from the app (a re-render
+      // drops the highlight classes while pinnedPiece survives), and
+      // the click's own mouseover re-highlighted the hovered piece, so
+      // an "unpin" verify saw the occurrences instead of 0 (seed 12,
+      // step 39 — reproduced against the previous release too).
+      const parkMouse = async () => {
+        await page.mouse.move(8, 8); // top bar, not a routine cell
+        await page.waitForTimeout(50);
+      };
+      await parkMouse();
+      const pinnedNow = await page.evaluate(() =>
+        document.querySelector('.routine-table td.piece-highlight')?.dataset.piece ?? null);
       const cell = page.locator('.routine-table td[data-piece]').first();
       const label = await cell.getAttribute('data-piece');
       const occurrences = await page.evaluate((lbl) =>
         [...document.querySelectorAll(`.routine-table td[data-piece="${CSS.escape(lbl)}"]`)].length, label);
-      const expected = pinnedLabel === label ? 0 : occurrences; // click toggles the pin
+      const expected = pinnedNow === label ? 0 : occurrences; // click toggles the pin
       await cell.click();
-      pinnedLabel = pinnedLabel === label ? null : label;
+      pinnedLabel = expected === 0 ? null : label;
       return { predict: `click ${pinnedLabel ? 'pins' : 'unpins'} highlight on "${label}" (${expected} cells)`,
         verify: async (b, a) => {
+          await parkMouse();
           const n = await page.locator('.routine-table td.piece-highlight').count();
           return n !== expected ? `${n} highlighted cells, expected ${expected}` : null;
         } };
