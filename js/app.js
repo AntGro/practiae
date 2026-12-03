@@ -277,6 +277,25 @@ function setRoutineView(view) {
   try { localStorage.setItem('practiae:routine-view', routineView); } catch {}
 }
 
+// Programs panel: anchored (sticky) on desktop and collapsible to a
+// slim rail; on the phone collapsing hides everything under its
+// header. Per-device preference, like the routine view above.
+let programsCollapsed = false;
+try { programsCollapsed = localStorage.getItem('practiae:programs-collapsed') === '1'; } catch {}
+function applyProgramsCollapsed() {
+  document.body.classList.toggle('programs-collapsed', programsCollapsed);
+  const btn = $('#programs-toggle');
+  if (btn) {
+    btn.innerHTML = lucideIcon(programsCollapsed ? 'chevron-right' : 'chevron-left', 18);
+    btn.setAttribute('aria-expanded', String(!programsCollapsed));
+  }
+}
+function setProgramsCollapsed(v) {
+  programsCollapsed = !!v;
+  applyProgramsCollapsed();
+  try { localStorage.setItem('practiae:programs-collapsed', programsCollapsed ? '1' : '0'); } catch {}
+}
+
 function renderRoutine() {
   const p = prog();
   // Switching programs adopts the newly current program's saved day.
@@ -776,6 +795,7 @@ document.addEventListener('click', async (e) => {
       if (mode !== 'drive' && err) showDriveError(err); break; }
     case 'connect-drive': { const err = await switchMode('drive');
       if (mode !== 'drive' && err) showDriveError(err); break; }
+    case 'toggle-programs': setProgramsCollapsed(!programsCollapsed); break;
     case 'dismiss-drive-error': hideDriveError(); break;
     case 'open-settings': $('#settings-dialog').showModal(); break;
     case 'delete-data': await deleteMyData(); break;
@@ -943,6 +963,7 @@ async function boot() {
   document.querySelectorAll('[data-icon]').forEach((el) => {
     el.innerHTML = lucideIcon(el.dataset.icon, +(el.dataset.size || 22));
   });
+  applyProgramsCollapsed();
   if (DEMO) document.body.classList.add('demo');
   $('#setting-client-id').value = clientId;
   $('#setting-drive-account').textContent = getStoredDriveEmail() || '—';

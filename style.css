@@ -81,6 +81,21 @@ h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
 .program-actions .btn { display: inline-flex; align-items: center; gap: .35rem; }
 .programs-foot { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: .75rem; }
 .programs-foot p { margin: 0; }
+.programs-head-actions { display: flex; gap: .35rem; align-items: center; }
+/* Anchored + collapsible: on desktop the panel sticks under the
+   topbar (61px tall + a gap) and scrolls internally when the program
+   list outgrows the viewport. Collapsing hides everything under the
+   header; on desktop the panel also narrows to a rail (grid track
+   shrinks, title and gear go) so the workspace gets the room back. */
+@media (min-width: 801px) {
+  .programs { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; }
+  body.programs-collapsed .layout { grid-template-columns: 60px 1fr; }
+  body.programs-collapsed .programs { padding: .6rem .35rem; }
+  body.programs-collapsed .programs-head { justify-content: center; }
+  body.programs-collapsed .programs-head h2,
+  body.programs-collapsed .settings-gear { display: none; }
+}
+body.programs-collapsed .programs > *:not(.programs-head) { display: none; }
 .btn { background: var(--surface); color: var(--text); border: 1px solid var(--border);
   border-radius: 8px; padding: .45rem .8rem; cursor: pointer; font: inherit; font-weight: 600; }
 .btn:hover { background: var(--surface2); }

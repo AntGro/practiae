@@ -31,7 +31,7 @@
     <a href="index.html" class="brand-logo" data-i18n-title="backToWelcome" data-i18n-aria-label="backToWelcome"><img src="logo.svg" width="36" height="36" alt="Practiae logo"></a>
     <div>
       <h1>Practiae</h1>
-      <p class="subtitle" data-i18n="subtitle">Spaced practice routines — front-only, your data in your Drive</p>
+      <p class="subtitle" data-i18n="subtitle">Spaced practice routines</p>
     </div>
   </div>
   <div class="top-actions">
@@ -51,7 +51,10 @@
   <aside class="programs">
     <div class="programs-head">
       <h2 data-i18n="programsTitle">Programs</h2>
-      <button class="btn icon-btn settings-gear" data-action="open-settings" data-i18n-aria-label="settingsGearAria" data-i18n-title="settingsGearAria"><span data-icon="settings" data-size="20"></span></button>
+      <div class="programs-head-actions">
+        <button class="btn icon-btn" data-action="toggle-programs" id="programs-toggle" aria-expanded="true" data-i18n-aria-label="toggleProgramsAria" data-i18n-title="toggleProgramsAria"><span data-icon="chevron-left" data-size="18"></span></button>
+        <button class="btn icon-btn settings-gear" data-action="open-settings" data-i18n-aria-label="settingsGearAria" data-i18n-title="settingsGearAria"><span data-icon="settings" data-size="20"></span></button>
+      </div>
     </div>
     <ul id="program-list"></ul>
     <button class="btn primary programs-add" data-action="add-program" data-i18n="newProgram">New program</button>
