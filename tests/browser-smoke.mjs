@@ -195,6 +195,9 @@ try {
   const waitUploadCount = async (fake, page, n) => { for (let i = 0; i < 60 && fake.uploads.length < n; i++) await page.waitForTimeout(250); };
   fakeA.uploads.length = 0;
   await driveOk.locator('[data-action="add-piece"]').click();
+  check('drive: while saving, the badge shows a spinning loader',
+    (await driveOk.locator('#save-status').getAttribute('data-state')) === 'saving' &&
+    (await driveOk.locator('#save-status svg').count()) === 1);
   await waitUploadCount(fakeA, driveOk, 1);
   await driveOk.waitForTimeout(400);
   check('drive: editing a piece uploads pieces.json only',
@@ -214,6 +217,24 @@ try {
     JSON.stringify(fakeA.uploads) === JSON.stringify(['day_to_day.json']) &&
     !((await driveOk.locator('#save-status').textContent()) || '').includes('Conflict'),
     `uploads=${fakeA.uploads} status=${await driveOk.locator('#save-status').textContent()}`);
+  check('drive: when saved, the badge shows a check, the time and the completion flash',
+    (await driveOk.locator('#save-status').getAttribute('data-state')) === 'saved' &&
+    /Saved to Google Drive · \d{1,2}:\d{2}/.test((await driveOk.locator('#save-status').textContent()) || '') &&
+    (await driveOk.locator('#save-status.save-flash svg').count()) === 1);
+  // Exit policy: a change still inside the 2s debounce window is
+  // flushed when the tab hides — it must land well before the
+  // debounce would have fired, or it is not a flush.
+  fakeA.uploads.length = 0;
+  const tickedAt = Date.now();
+  await driveOk.locator('.day-list li[data-action="routine-day-item"]').first().click(); // untick
+  await driveOk.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await waitUploadCount(fakeA, driveOk, 1);
+  check('drive: hiding the tab flushes the pending save inside the debounce window',
+    JSON.stringify(fakeA.uploads) === JSON.stringify(['day_to_day.json']) && Date.now() - tickedAt < 1900,
+    `uploads=${fakeA.uploads} after=${Date.now() - tickedAt}ms`);
   await driveOk.close();
 
   // Scenario B: an empty Drive gets the full split on the boot seed
