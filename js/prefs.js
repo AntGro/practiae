@@ -88,6 +88,7 @@ export const STRINGS = {
   badgeDrive: { en: 'Google Drive · {folder}/', fr: 'Google Drive · {folder}/', es: 'Google Drive · {folder}/' },
   badgeLocal: { en: 'Local · this browser', fr: 'Local · ce navigateur', es: 'Local · este navegador' },
   programMeta: { en: '{n} pieces · {d} days', fr: '{n} pièces · {d} jours', es: '{n} piezas · {d} días' },
+  currentProgramLabel: { en: 'Current program', fr: 'Programme actuel', es: 'Programa actual' },
   gapEveryDay: { en: 'every day', fr: 'tous les jours', es: 'cada día' },
   gapEveryNDays: { en: 'every {n} days', fr: 'tous les {n} jours', es: 'cada {n} días' },
   daysFixed: { en: 'Days {list}', fr: 'Jours {list}', es: 'Días {list}' },

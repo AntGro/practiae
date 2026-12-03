@@ -118,6 +118,10 @@ function renderPrograms() {
       <span class="program-name">${esc(p.name)}</span>
       <span class="program-meta">${t('programMeta', { n: p.pieces.length, d: p.num_days })}</span>
     </button></li>`).join('');
+  // The rename/duplicate/delete buttons act on the current program —
+  // the caption says which one, so they are not a detached trio.
+  const cap = $('#program-actions-caption');
+  if (cap) cap.textContent = prog() ? `${t('currentProgramLabel')}: ${prog().name}` : '';
 }
 
 // Gap cell (gap mode): number input for the gap in days + "every N days"

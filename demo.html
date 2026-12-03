@@ -49,17 +49,24 @@
 
 <main class="layout">
   <aside class="programs">
-    <h2 data-i18n="programsTitle">Programs</h2>
-    <ul id="program-list"></ul>
-    <button class="btn primary" data-action="add-program" data-i18n="newProgram">New program</button>
-    <div class="program-actions">
-      <button class="btn small" data-action="rename-program" data-i18n="renameProgram">Rename</button>
-      <button class="btn small" data-action="duplicate-program" data-i18n="duplicateProgram">Duplicate</button>
-      <button class="btn small danger" data-action="delete-program" data-i18n="deleteProgram">Delete</button>
+    <div class="programs-head">
+      <h2 data-i18n="programsTitle">Programs</h2>
+      <button class="btn icon-btn settings-gear" data-action="open-settings" data-i18n-aria-label="settingsGearAria" data-i18n-title="settingsGearAria"><span data-icon="settings" data-size="20"></span></button>
     </div>
-    <p class="muted small"><span data-i18n="modeLabel">Mode:</span> <span id="mode-label">local</span>. <span data-i18n="modeNote">Drive stores your data as a few small files in a Practiae folder of your Drive — the rest of your Drive is never touched.</span></p>
-    <button class="btn primary" data-action="connect-drive" id="connect-drive-btn" data-i18n="driveCardTitle">Connect Google Drive</button>
-    <button class="btn icon-btn settings-gear" data-action="open-settings" data-i18n-aria-label="settingsGearAria" data-i18n-title="settingsGearAria"><span data-icon="settings" data-size="20"></span></button>
+    <ul id="program-list"></ul>
+    <button class="btn primary programs-add" data-action="add-program" data-i18n="newProgram">New program</button>
+    <div class="program-actions">
+      <span class="program-actions-caption" id="program-actions-caption"></span>
+      <div class="program-actions-row">
+        <button class="btn small" data-action="rename-program"><span data-icon="pencil" data-size="14"></span><span data-i18n="renameProgram">Rename</span></button>
+        <button class="btn small" data-action="duplicate-program"><span data-icon="copy" data-size="14"></span><span data-i18n="duplicateProgram">Duplicate</span></button>
+        <button class="btn small danger" data-action="delete-program"><span data-icon="trash-2" data-size="14"></span><span data-i18n="deleteProgram">Delete</span></button>
+      </div>
+    </div>
+    <div class="programs-foot">
+      <p class="muted small"><span data-i18n="modeLabel">Mode:</span> <span id="mode-label">local</span>. <span data-i18n="modeNote">Drive stores your data as a few small files in a Practiae folder of your Drive — the rest of your Drive is never touched.</span></p>
+      <button class="btn primary" data-action="connect-drive" id="connect-drive-btn" data-i18n="driveCardTitle">Connect Google Drive</button>
+    </div>
   </aside>
 
   <section class="program">
