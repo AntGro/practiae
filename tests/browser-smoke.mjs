@@ -347,6 +347,8 @@ try {
     (await page.locator('.settings-gear[data-action="open-settings"]').count()) === 1);
   check('demo: no Drive connect button (the demo has no Drive)',
     !(await page.locator('#connect-drive-btn').isVisible()));
+  check('programs panel: actions caption names the current program',
+    ((await page.locator('#program-actions-caption').textContent()) || '').includes('Toutes les pièces'));
   check('program "Toutes les pièces" listed', (await page.textContent('#program-list'))?.includes('Toutes les pièces'));
   const rows = await page.locator('#pieces-body tr').count();
   check('98 piece rows', rows === 98, `got ${rows}`);
