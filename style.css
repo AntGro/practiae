@@ -83,6 +83,7 @@ h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
 .btn.icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: .45rem; line-height: 0; }
 .btn.icon-btn .lucide-icon { display: block; }
 .settings-gear { margin-top: 1rem; }
+#connect-drive-btn { margin-top: .5rem; width: 100%; }
 .btn.active { outline: 2px solid var(--accent); }
 .btn:disabled { opacity: .5; cursor: wait; }
 .badge { background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: .2rem .6rem; font-size: .85rem; font-weight: 500; display: inline-flex; align-items: center; gap: .35rem; }
