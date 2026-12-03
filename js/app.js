@@ -122,6 +122,17 @@ function renderPrograms() {
   // the caption says which one, so they are not a detached trio.
   const cap = $('#program-actions-caption');
   if (cap) cap.textContent = prog() ? `${t('currentProgramLabel')}: ${prog().name}` : '';
+  // The collapsed rail keeps program switching one click away:
+  // initial tiles with the full name as tooltip.
+  const rail = $('#program-rail');
+  if (rail) rail.innerHTML = doc.programs.map((p) => `
+    <li><button class="program-rail-item ${p.id === prog()?.id ? 'active' : ''}" data-action="switch-program" data-id="${esc(p.id)}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${esc(programInitials(p.name))}</button></li>`).join('');
+}
+
+function programInitials(name) {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '?';
+  return words.slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 }
 
 // Gap cell (gap mode): number input for the gap in days + "every N days"
@@ -802,6 +813,12 @@ document.addEventListener('click', async (e) => {
     case 'connect-drive': { const err = await switchMode('drive');
       if (mode !== 'drive' && err) showDriveError(err); break; }
     case 'toggle-programs': setProgramsCollapsed(!programsCollapsed); break;
+    case 'goto-routine':
+      // Skip the pieces list: on the phone the routine is the other
+      // view; on desktop it is a smooth scroll past the pieces.
+      if (window.matchMedia('(max-width: 800px)').matches) setMobileView('routine');
+      else $('#routine-view')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      break;
     case 'dismiss-drive-error': hideDriveError(); break;
     case 'open-settings': $('#settings-dialog').showModal(); break;
     case 'delete-data': await deleteMyData(); break;
