@@ -300,6 +300,26 @@ try {
     !(await connectPage.locator('#connect-drive-btn').isVisible()));
   await connectPage.close();
 
+  // Programs panel: anchored + collapsible. The toggle hides the
+  // panel body, the state persists across a reload (per-device
+  // preference), and toggling again restores it.
+  const panelPage = await browser.newPage();
+  await panelPage.goto(`${ROOT}app.html?mode=local`, { waitUntil: 'networkidle' });
+  await panelPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await panelPage.click('#programs-toggle');
+  check('panel: toggle collapses the panel body',
+    (await panelPage.evaluate(() => document.body.classList.contains('programs-collapsed'))) &&
+    !(await panelPage.locator('#program-list').isVisible()));
+  await panelPage.reload({ waitUntil: 'networkidle' });
+  await panelPage.waitForSelector('#pieces-body tr', { timeout: 15000, state: 'attached' });
+  check('panel: collapsed state persists across reload',
+    await panelPage.evaluate(() => document.body.classList.contains('programs-collapsed')));
+  await panelPage.click('#programs-toggle');
+  check('panel: toggle expands it back',
+    !(await panelPage.evaluate(() => document.body.classList.contains('programs-collapsed'))) &&
+    (await panelPage.locator('#program-list').isVisible()));
+  await panelPage.close();
+
   // Boot window: the static buttons are clickable while the document is
   // still loading (in Drive mode that window spans the sign-in round
   // trip). Holding the seed fetch open and clicking must not throw —
