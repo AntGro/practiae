@@ -388,6 +388,107 @@ try {
     (await tagPage.locator('[data-filter-tag="Gammes X"]').count()) === 1);
   await tagPage.close();
 
+  // Silent renewal (DeLaClaw's mechanism): with the account cached
+  // on this device and GIS stubbed in, connecting to Drive renews
+  // the token with prompt:'' — no OAuth redirect — and the load
+  // completes against the fake Drive.
+  const renewFake = makeFakeDrive();
+  const renewPage = await browser.newPage();
+  await renewFake.install(renewPage);
+  await renewPage.addInitScript(() => {
+    try { localStorage.setItem('practiae_drive_email', 'fake@example.com'); } catch {}
+    window.__renewalCalls = [];
+    window.google = { accounts: { oauth2: { initTokenClient: (cfg) => ({
+      requestAccessToken: (opts) => {
+        window.__renewalCalls.push({ hint: cfg.hint, prompt: opts?.prompt });
+        cfg.callback({ access_token: 'renewed-token', expires_in: 3600, scope: 'https://www.googleapis.com/auth/drive.file' });
+      },
+    }) } } };
+  });
+  await renewPage.goto(`${ROOT}app.html?mode=local`, { waitUntil: 'networkidle' });
+  await renewPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await renewPage.click('#connect-drive-btn');
+  await renewPage.waitForFunction(
+    () => (document.querySelector('#mode-badge')?.textContent || '').includes('Google Drive'),
+    { timeout: 15000 }).catch(() => {});
+  check('drive: silent renewal connects without a redirect when the account is cached',
+    (await renewPage.evaluate(() => window.__renewalCalls.length)) === 1 &&
+    (await renewPage.evaluate(() => window.__renewalCalls[0].prompt)) === '' &&
+    (await renewPage.evaluate(() => window.__renewalCalls[0].hint)) === 'fake@example.com' &&
+    ((await renewPage.locator('#mode-badge').textContent()) || '').includes('Google Drive') &&
+    renewFake.byName('settings.json').length === 1);
+  check('footer: Drive backend is the Drive logo linking to the Practiae folder',
+    /^https:\/\/drive\.google\.com\/drive\/folders\/fake-\d+$/.test(
+      (await renewPage.locator('#footer-backend a.footer-drive-link').getAttribute('href')) || '') &&
+    (await renewPage.locator('#footer-backend a.footer-drive-link svg').count()) === 1);
+  await renewPage.close();
+
+  // Footer anchoring: on a page shorter than the viewport (an empty
+  // program, tall window), the footer sits at the viewport bottom,
+  // not right under the content.
+  const anchorPage = await browser.newPage({ viewport: { width: 1280, height: 1800 } });
+  await anchorPage.goto(`${ROOT}app.html?mode=local`, { waitUntil: 'networkidle' });
+  await anchorPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await anchorPage.click('.programs-add');
+  await anchorPage.waitForFunction(
+    () => (document.querySelector('#footer-programs')?.textContent || '').includes('2'),
+    { timeout: 10000 }).catch(() => {});
+  const anchorBox = await anchorPage.evaluate(() => {
+    const r = document.querySelector('.site-footer').getBoundingClientRect();
+    return { bottom: r.bottom + window.scrollY, vh: window.innerHeight };
+  });
+  check('footer: anchored at the viewport bottom on a short page',
+    Math.abs(anchorBox.bottom - anchorBox.vh) <= 2);
+  await anchorPage.close();
+
+  // Offline mirror: after a live Drive session has mirrored the
+  // document, killing the API and reloading boots read-only from
+  // the mirror (the user's own data, not the local fallback); edits
+  // are refused; Retry with the API back recovers to live Drive.
+  const offFake = makeFakeDrive();
+  const offPage = await browser.newPage();
+  await offFake.install(offPage);
+  await offPage.goto(`${ROOT}app.html?drive=1`, { waitUntil: 'networkidle' });
+  await offPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await offPage.waitForFunction(
+    () => !!localStorage.getItem('practiae:drive-mirror'), { timeout: 20000 }).catch(() => {});
+  check('offline: a live Drive session mirrors the document',
+    await offPage.evaluate(() => {
+      try { return JSON.parse(localStorage.getItem('practiae:drive-mirror')).doc.programs.length >= 1; }
+      catch { return false; }
+    }));
+  const mirrorBefore = await offPage.evaluate(() => localStorage.getItem('practiae:drive-mirror'));
+  await offPage.route('https://www.googleapis.com/**', (route) => route.abort('internetdisconnected'));
+  await offPage.reload({ waitUntil: 'networkidle' });
+  await offPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  check('offline: reload boots from the mirror with the offline banner',
+    (await offPage.locator('#pieces-body tr').count()) > 0 &&
+    (await offPage.locator('#drive-error').isVisible()) &&
+    ((await offPage.locator('#drive-error-detail').textContent()) || '').includes('offline'));
+  await offPage.click('.programs-add');
+  // The mirror's savedAt may legitimately move (the exit flush
+  // re-mirrors the identical document on reload) — the document
+  // itself is what must not change.
+  check('offline: edits are refused read-only (no new program, mirror doc untouched)',
+    (await offPage.locator('#program-list .program-item').count()) === 1 &&
+    (await offPage.evaluate((before) => {
+      try {
+        return JSON.stringify(JSON.parse(localStorage.getItem('practiae:drive-mirror')).doc)
+          === JSON.stringify(JSON.parse(before).doc);
+      } catch { return false; }
+    }, mirrorBefore)));
+  await offPage.unroute('https://www.googleapis.com/**');
+  await offFake.install(offPage);
+  await offPage.click('#drive-error [data-action="retry-drive"]');
+  await offPage.waitForFunction(
+    () => document.querySelector('#drive-error')?.hidden === true, { timeout: 15000 }).catch(() => {});
+  check('offline: Retry recovers to live Drive and hides the banner',
+    (await offPage.locator('#drive-error').isHidden()));
+  await offPage.click('.programs-add');
+  check('offline: editing works again after recovery',
+    (await offPage.locator('#program-list .program-item').count()) === 2);
+  await offPage.close();
+
   // Boot window: the static buttons are clickable while the document is
   // still loading (in Drive mode that window spans the sign-in round
   // trip). Holding the seed fetch open and clicking must not throw —
@@ -412,13 +513,14 @@ try {
   const pageErrors = [];
   // The VM's headless Chromium cannot reach the internet at all
   // (ERR_TUNNEL_CONNECTION_FAILED, even for example.com), so the
-  // Google Fonts stylesheet fails to load here and falls back to the
-  // system font stack. That is not an app error — ignore font-CDN
-  // load failures, count everything else.
+  // Google Fonts stylesheet and the GSI client script fail to load
+  // here and fall back gracefully (system font stack; renewal
+  // unavailable, sign-in unaffected). Those are not app errors —
+  // ignore Google-CDN load failures, count everything else.
   page.on('console', (m) => {
     if (m.type() !== 'error') return;
     const url = m.location()?.url || '';
-    if (/fonts\.(googleapis|gstatic)\.com/.test(url)) return;
+    if (/fonts\.(googleapis|gstatic)\.com|accounts\.google\.com\/gsi\//.test(url)) return;
     consoleErrors.push(m.text());
   });
   page.on('pageerror', (e) => pageErrors.push(String(e)));

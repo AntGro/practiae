@@ -34,7 +34,8 @@ html[data-theme="dark"] .cell-tag { color: color-mix(in srgb, var(--tag-color, v
 html[data-theme="light"] .tag-dist-segment, html[data-theme="light"] .legend-item i { filter: none; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text);
-  font-family: "DM Sans", system-ui, sans-serif; line-height: 1.45; }
+  font-family: "DM Sans", system-ui, sans-serif; line-height: 1.45;
+  display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 h1 { margin: 0; font-family: Georgia, serif; font-size: 1.6rem; letter-spacing: -.01em; }
 h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; letter-spacing: -.01em; }
@@ -444,7 +445,11 @@ body.demo #settings-dialog .drive-only { display: none; }
 /* Footer (DeLaClaw pattern): tech row over identity row, hairlines,
    muted small type, stacks on the phone. */
 .site-footer { border-top: 1px solid var(--border); background: var(--surface);
-  font-size: .75rem; color: var(--muted); margin-top: 2rem; }
+  font-size: .75rem; color: var(--muted); margin-top: auto; }
+main { padding-bottom: 2rem; }
+.footer-drive-link { display: inline-flex; border-radius: 4px; }
+.footer-drive-link svg { height: 17px; width: auto; display: block; }
+.footer-drive-link:hover svg { filter: brightness(1.08); }
 .footer-row { display: flex; align-items: center; justify-content: space-between;
   flex-wrap: wrap; gap: 8px; padding: 8px 14px; }
 .footer-row-tech { border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); }

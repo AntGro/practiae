@@ -12,7 +12,7 @@ import { buildSession, todayStr, dueLabel, lastPlayedById, playedIdsOn, formatDa
 import { pieceLabel, tagColor, mixHex, parseDayPattern } from './generate.js';
 import { generateOptimizedRoutine } from './optimize.js';
 import { createLocalAdapter, DEMO_BASE, clearLocalData } from './adapters/local.js';
-import { createDriveAdapter, getDriveToken, clearDriveToken, clearDriveEmail, getStoredDriveEmail, driveRedirectPending } from './adapters/drive.js';
+import { createDriveAdapter, getDriveToken, clearDriveToken, clearDriveEmail, clearDriveMirror, getStoredDriveEmail, driveRedirectPending } from './adapters/drive.js';
 import { tagChartHTML, tagChartLegendHTML } from './chart.js';
 import { t, getLang, setLang, getTheme, setTheme, applyTheme, applyStaticI18n } from './prefs.js';
 import { lucideIcon } from './icons.js';
@@ -99,7 +99,13 @@ function persist() {
     if (adapter.kind === 'local') setStatus('saved', t('statusSavedLocally'));
   }).catch((e) => setStatus('error', String(e.message || e)));
 }
-function mutate(fn) { fn(); renumber(currentProgram(doc)); persist(); render(); }
+function mutate(fn) {
+  // Drive read-only mode (offline mirror): refuse the edit before it
+  // touches the document, so nothing diverges from the last synced
+  // state. The adapter's save/flush refuse as a second line.
+  if (adapter?.readOnly) { setStatus('error', t('offlineReadOnly')); return; }
+  fn(); renumber(currentProgram(doc)); persist(); render();
+}
 // State update without a render. Used by change handlers on plain inputs
 // (#num-days, #day-names): a `change` event fires on blur, and a full
 // render there would replace the element under the cursor between
@@ -604,14 +610,25 @@ function render() {
 
 // DeLaClaw-style footer: a tech row (library size, storage backend)
 // over an identity row (project links, copyright).
+// The Google Drive logo (official full-colour mark, paths from the
+// Wikimedia Commons asset) — the footer's backend indicator in Drive
+// mode, linking to the user's own Practiae folder.
+const DRIVE_LOGO_SVG = '<svg viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>';
+
 function renderFooter() {
   const fp = $('#footer-programs'); if (!fp || !doc) return;
   const n = doc.programs.length;
   fp.textContent = t(n === 1 ? 'footerProgramOne' : 'footerPrograms', { n });
   const m = prog()?.pieces.length || 0;
   $('#footer-pieces').textContent = t(m === 1 ? 'footerPieceOne' : 'footerPieces', { n: m });
-  $('#footer-backend').textContent = DEMO ? t('footerBackendDemo')
-    : mode === 'drive' ? t('footerBackendDrive') : t('footerBackendLocal');
+  const fb = $('#footer-backend');
+  const folderUrl = !DEMO && mode === 'drive' ? adapter?.folderUrl?.() : null;
+  if (folderUrl) {
+    fb.innerHTML = `<a class="footer-drive-link" href="${esc(folderUrl)}" target="_blank" rel="noopener" title="${esc(t('footerBackendDrive'))}" aria-label="${esc(t('footerBackendDrive'))}">${DRIVE_LOGO_SVG}</a>`;
+  } else {
+    fb.textContent = DEMO ? t('footerBackendDemo')
+      : mode === 'drive' ? t('footerBackendDrive') : t('footerBackendLocal');
+  }
 }
 
 // ---------- inline editing (Enter saves, blur/Esc cancels) ----------
@@ -748,13 +765,13 @@ async function doGenerate(btn) {
 
 async function switchMode(next) {
   if (DEMO) return; // demo has no Drive at all
-  if (next === mode) return;
+  if (next === mode && !adapter?.readOnly) return;
   if (next === 'drive') {
     try {
       setStatus('saving', t('statusSigningIn'));
       const drive = createDriveAdapter(clientId,
         (ev) => setStatus(ev.state, ev.detail || ''),
-        (remoteDoc) => { doc = normaliseDoc(remoteDoc); render(); setStatus('saved', t('statusUpdatedFromDrive')); });
+        (remoteDoc) => { doc = normaliseDoc(remoteDoc); render(); setStatus('saved', t('statusUpdatedFromDrive')); if (!drive.readOnly) hideDriveError(); });
       const remote = await drive.load();
       if (remote) { doc = normaliseDoc(remote); }
       else { await drive.flush(doc); setStatus('saved', t('statusCreatedInDrive')); }
@@ -772,6 +789,7 @@ async function switchMode(next) {
   }
   syncModeLabel();
   render();
+  if (adapter?.readOnly) { showDriveError(t('offlineReadOnly')); setStatus('error', t('offlineReadOnly')); }
 }
 
 function syncModeLabel() {
@@ -808,6 +826,7 @@ async function deleteMyData() {
   if (adapter.destroy) adapter.destroy();
   clearDriveToken();
   clearDriveEmail();
+  clearDriveMirror();
   clearLocalData();
   try { localStorage.removeItem('practiae:mode'); } catch {}
   location.href = 'index.html';
@@ -1119,7 +1138,7 @@ async function boot() {
     if (mode === 'drive' && !DEMO) {
       adapter = createDriveAdapter(clientId,
         (ev) => setStatus(ev.state, ev.detail || ''),
-        (remoteDoc) => { doc = normaliseDoc(remoteDoc); render(); setStatus('saved', t('statusUpdatedFromDrive')); });
+        (remoteDoc) => { doc = normaliseDoc(remoteDoc); render(); setStatus('saved', t('statusUpdatedFromDrive')); if (!adapter.readOnly) hideDriveError(); });
       const remote = await adapter.load();
       doc = remote ? normaliseDoc(remote) : null;
       // The load may have just refreshed the cached account address.
@@ -1149,6 +1168,7 @@ async function boot() {
   setRoutineView(routineView);
   setStatus('saved', DEMO ? t('statusDemo') : mode === 'drive' ? t('statusLoadedFromDrive') : t('statusSavedLocally'));
   render();
+  if (adapter?.readOnly) { showDriveError(t('offlineReadOnly')); setStatus('error', t('offlineReadOnly')); }
 }
 // Exit policy (as in DeLaClaw): a change made just before the tab is
 // hidden or closed must not die inside the Drive save debounce —

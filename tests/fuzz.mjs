@@ -712,7 +712,7 @@ async function main() {
   page.on('console', (m) => {
     if (m.type() !== 'error') return;
     const url = m.location()?.url || '';
-    if (/fonts\.(googleapis|gstatic)\.com/.test(url)) return; // sandbox has no internet
+    if (/fonts\.(googleapis|gstatic)\.com|accounts\.google\.com\/gsi\//.test(url)) return; // sandbox has no internet
     consoleErrors.push(m.text());
   });
   page.on('pageerror', (e) => pageErrors.push(String(e)));

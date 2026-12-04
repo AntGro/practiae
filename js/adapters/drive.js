@@ -32,7 +32,9 @@
 // reassembled and handed to the app.
 //
 // Token: in-memory + sessionStorage (survives refresh within its ~1h
-// lifetime), never in the data files, never in localStorage.
+// lifetime), never in the data files, never in localStorage. When it
+// lapses, the GIS token client renews it silently (see below) — the
+// redirect sign-in is only the fallback.
 
 import { DRIVE_SCOPE, DATA_FILE_NAME, driveFolderName } from '../config.js';
 import { splitDoc, assembleDoc, partJson, partKey, partFileName, PART_FILES, SETTINGS_FILE, LEGACY_BACKUP_NAME } from '../parts.js';
@@ -80,6 +82,32 @@ export function clearDriveEmail() {
   try { localStorage.removeItem(EMAIL_KEY); } catch {}
 }
 
+// --- Offline mirror (DeLaClaw pattern) ---
+// Every document the adapter has confirmed against Drive — loaded,
+// saved, or adopted from a poll — is mirrored to localStorage. If a
+// later load cannot reach Drive (or cannot get a token without
+// navigating away), the app boots from the mirror READ-ONLY instead
+// of falling back to the separate local dataset: the user's own
+// data stays visible, writes are refused, and a successful live
+// load (poll probe or Retry) exits read-only mode. Delete my data
+// clears the mirror.
+const MIRROR_KEY = 'practiae:drive-mirror';
+export function writeDriveMirror(doc) {
+  try {
+    localStorage.setItem(MIRROR_KEY, JSON.stringify({ email: getStoredDriveEmail(), savedAt: Date.now(), doc }));
+  } catch {}
+}
+export function readDriveMirror() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MIRROR_KEY) || 'null');
+    if (raw && raw.doc && Array.isArray(raw.doc.programs)) return raw;
+  } catch {}
+  return null;
+}
+export function clearDriveMirror() {
+  try { localStorage.removeItem(MIRROR_KEY); } catch {}
+}
+
 // Turn a sign-in failure into a message the user can act on. The origin
 // hint belongs only to origin errors — a blocked popup is not an origin
 // problem, and "Save failed" never applies to a sign-in at all.
@@ -92,8 +120,8 @@ export function signInErrorMessage(err) {
   return t('signInFailedGeneric', { err: raw });
 }
 
-// --- Sign-in: direct OAuth redirect, no GIS ---
-// GIS is not used for sign-in any more. Its popup flow gets blocked
+// --- Sign-in: direct OAuth redirect; renewal: GIS, silent ---
+// GIS is not used for sign-in. Its popup flow gets blocked
 // (popup_failed_to_open even on a real click), and its redirect mode
 // was observed in the user's Chrome (2 Dec 2026, on practiae.com and
 // practiae.pages.dev alike) opening the sign-in in a separate tab
@@ -146,16 +174,31 @@ export async function getDriveToken(clientId, interactive = true) {
     let expected = null;
     try { expected = sessionStorage.getItem(STATE_KEY); sessionStorage.removeItem(STATE_KEY); } catch {}
     clearHash();
-    if (expected && ret.state !== expected) throw new Error(signInErrorMessage('state mismatch'));
+    if (expected && ret.state !== expected) {
+      throw Object.assign(new Error(signInErrorMessage('state mismatch')), { authFailure: true });
+    }
     cachedToken = ret.token;
     tokenExpiry = Date.now() + ret.expiresIn * 1000;
     persistToken(cachedToken, tokenExpiry);
     return cachedToken;
   }
-  if (ret?.error) { clearHash(); throw new Error(signInErrorMessage(ret.error)); }
+  if (ret?.error) {
+    clearHash();
+    // A redirect-return error is the answer to an explicit sign-in
+    // attempt: callers must surface it, never retry or mask it.
+    throw Object.assign(new Error(signInErrorMessage(ret.error)), { authFailure: true });
+  }
   if (cachedToken && Date.now() < tokenExpiry - 60000) return cachedToken;
   const persisted = loadPersistedToken();
   if (persisted) { cachedToken = persisted.token; tokenExpiry = persisted.expiry; return cachedToken; }
+  // Silent renewal before anything user-visible (DeLaClaw's
+  // mechanism): with the account cached on this device, the GIS
+  // token client may mint a fresh token with no UI at all. Any
+  // failure falls through — non-interactive callers throw
+  // tokenExpired, interactive ones start the redirect sign-in.
+  if (getStoredDriveEmail()) {
+    try { return await renewTokenSilently(clientId); } catch {}
+  }
   if (!interactive) throw new Error(t('tokenExpired'));
   // Remember the chosen mode across the round trip: the return lands on
   // the bare app page, without the hero's ?drive=1.
@@ -177,6 +220,69 @@ export async function getDriveToken(clientId, interactive = true) {
   location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
   // The page is navigating away; this promise never settles.
   return new Promise(() => {});
+}
+
+// --- Silent renewal (GIS token client, renewal only) ---
+// An implicit-flow token lives ~1h and carries no refresh token, so
+// renewal means minting a new one. requestAccessToken({ prompt: '' })
+// does that with no UI while the Google session and the grant stand
+// in this browser. Attempted only when this device has signed in
+// before (the cached account email is the hint), single-flight, and
+// deferred while the tab is hidden or unfocused — GIS opens a popup
+// window, and starting one from a background tab would strand it
+// (DeLaClaw gates the same way). A failure is not retried for
+// RENEWAL_RETRY_MS, so a dead Google session degrades to the old
+// behaviour (banner + redirect) instead of a popup attempt every
+// poll. In the installed PWA the popup machinery is unreliable, so
+// there renewal simply fails and falls back.
+const RENEWAL_RETRY_MS = 5 * 60 * 1000;
+let pendingRenewal = null;
+let lastRenewalFailure = 0;
+
+function waitUntilTabUsable() {
+  if (typeof document === 'undefined' || (!document.hidden && document.hasFocus())) return Promise.resolve();
+  return new Promise((resolve) => {
+    const check = () => {
+      if (!document.hidden && document.hasFocus()) {
+        document.removeEventListener('visibilitychange', check);
+        window.removeEventListener('focus', check);
+        resolve();
+      }
+    };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+  });
+}
+
+function renewTokenSilently(clientId) {
+  if (pendingRenewal) return pendingRenewal;
+  if (Date.now() - lastRenewalFailure < RENEWAL_RETRY_MS) {
+    return Promise.reject(new Error('renewal_recently_failed'));
+  }
+  pendingRenewal = (async () => {
+    await waitUntilTabUsable();
+    return new Promise((resolve, reject) => {
+      if (typeof google === 'undefined' || !google.accounts?.oauth2) { reject(new Error('gsi_unavailable')); return; }
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: DRIVE_SCOPE,
+        hint: getStoredDriveEmail() || undefined,
+        callback: (resp) => {
+          if (resp.error) { reject(new Error(resp.error)); return; }
+          cachedToken = resp.access_token;
+          tokenExpiry = Date.now() + (resp.expires_in || 3600) * 1000;
+          persistToken(cachedToken, tokenExpiry);
+          resolve(cachedToken);
+        },
+        error_callback: (err) => reject(new Error(err?.type || 'renewal_failed')),
+      });
+      client.requestAccessToken({ prompt: '' });
+    });
+  })().then(
+    (token) => { pendingRenewal = null; return token; },
+    (err) => { pendingRenewal = null; lastRenewalFailure = Date.now(); throw err; },
+  );
+  return pendingRenewal;
 }
 
 async function driveFetch(token, url, opts = {}) {
@@ -226,6 +332,7 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
   const partState = new Map();   // part key -> { fileId, folderId, md5, json }
   const partBodies = new Map();  // part key -> body, as last read or written
   const folderIds = new Map();   // program id -> Drive folder id
+  let readOnly = false;
   let saveTimer = null;
   let pollTimer = null;
   let pendingDoc = null;
@@ -402,6 +509,7 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
         const token = await getDriveToken(clientId, false);
         await ensureRoot(token);
         await saveNow(token, docToSave);
+        writeDriveMirror(docToSave);
         onStatus?.({ state: 'saved', detail: t('statusSavedToDrive') });
       } catch (err) {
         pendingDoc = docToSave;
@@ -425,7 +533,19 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
       // by a FAILED save must not block polling: the poll is what
       // refreshes the md5 baselines and adopts the remote version, so
       // blocking it deadlocked every later save into the same conflict.
-      if (destroyed || !rootId || saveInFlight) return;
+      if (destroyed || saveInFlight) return;
+      if (readOnly) {
+        // Recovery probe: a full live load. On success loadFrom has
+        // cleared readOnly and re-mirrored; hand the live doc to the
+        // app, which drops the offline banner. Failures stay silent.
+        try {
+          const token = await getDriveToken(clientId, false);
+          const doc = await loadFrom(token);
+          onRemoteChange?.(doc || normaliseDoc({ programs: [] }));
+        } catch {}
+        return;
+      }
+      if (!rootId) return;
       try {
         const token = await getDriveToken(clientId, false);
         if (legacyMode) {
@@ -437,6 +557,7 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
             const doc = await downloadJson(token, legacy.id);
             legacy.json = JSON.stringify(doc, null, 2);
             pendingDoc = null;
+            writeDriveMirror(doc);
             onRemoteChange?.(doc);
           }
           return;
@@ -471,64 +592,108 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
         // The app adopts the remote doc as its new base; a stale
         // pending save of the pre-adoption doc must not overwrite it.
         pendingDoc = null;
-        onRemoteChange?.(assembleDoc(partBodies));
+        const adopted = assembleDoc(partBodies);
+        writeDriveMirror(adopted);
+        onRemoteChange?.(adopted);
       } catch { /* poll failures are silent; next poll retries */ }
     }, POLL_MS);
+  }
+
+  // The live load: account hint, root folder, then the split
+  // parts (or the legacy file, migrated on the way). Mirrors
+  // the confirmed document on success.
+  async function loadFrom(token) {
+    // Cache the account address for login_hint on future re-auth
+    // (DeLaClaw does the same) — non-fatal: the hint just stays
+    // unavailable if this fails.
+    try {
+      const about = await (await driveFetch(token, 'https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).json();
+      if (about.user?.emailAddress) storeDriveEmail(about.user.emailAddress);
+    } catch { /* hint only */ }
+    await ensureRoot(token);
+    const tree = await listTree(token);
+    const settingsFile = tree.files.find((f) => f.name === SETTINGS_FILE);
+    if (settingsFile) {
+      const doc = await loadParts(token, tree, settingsFile);
+      readOnly = false;
+      writeDriveMirror(doc);
+      startPolling();
+      return doc;
+    }
+    const legacyFile = tree.files.find((f) => f.name === DATA_FILE_NAME);
+    if (legacyFile) {
+      // Normalise BEFORE migrating: the v1 file is whatever the old
+      // app wrote (or, in the worst case, a hand-placed Flask export)
+      // and splitDoc must see the canonical document shape.
+      const doc = normaliseDoc(await downloadJson(token, legacyFile.id));
+      legacy = { id: legacyFile.id, md5: legacyFile.md5Checksum || null, json: JSON.stringify(doc, null, 2) };
+      try {
+        // Migrate: write every part (settings last, the commit
+        // point), then rename the v1 file as the backup. Any failure
+        // leaves the legacy file in charge for this session.
+        const parts = splitDoc(doc);
+        const ordered = [...parts.filter((p) => p.key !== partKey.settings()),
+          ...parts.filter((p) => p.key === partKey.settings())];
+        for (const part of ordered) await uploadPart(token, part);
+        await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${legacy.id}`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: LEGACY_BACKUP_NAME }),
+        });
+        legacy = null;
+      } catch { legacyMode = true; }
+      readOnly = false;
+      writeDriveMirror(doc);
+      startPolling();
+      return doc;
+    }
+    // Live Drive, but no Practiae data: any mirror is stale (the
+    // data was deleted elsewhere) — drop it.
+    readOnly = false;
+    clearDriveMirror();
+    return null;
   }
 
   return {
     kind: 'drive',
     label: 'Google Drive',
+    // Web URL of the Practiae root folder, once a load/save has
+    // resolved it — the footer's Drive logo links here.
+    folderUrl() { return rootId ? `https://drive.google.com/drive/folders/${rootId}` : null; },
     async load() {
-      const token = await getDriveToken(clientId, true);
-      // Cache the account address for login_hint on future re-auth
-      // (DeLaClaw does the same) — non-fatal: the hint just stays
-      // unavailable if this fails.
-      try {
-        const about = await (await driveFetch(token, 'https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).json();
-        if (about.user?.emailAddress) storeDriveEmail(about.user.emailAddress);
-      } catch { /* hint only */ }
-      await ensureRoot(token);
-      const tree = await listTree(token);
-      const settingsFile = tree.files.find((f) => f.name === SETTINGS_FILE);
-      if (settingsFile) {
-        const doc = await loadParts(token, tree, settingsFile);
-        startPolling();
-        return doc;
+      // Non-interactive token first (existing token or silent
+      // renewal). With a token, a network failure falls back to the
+      // mirror; without one, the mirror still wins over navigating
+      // away to a sign-in that may not even be reachable — the
+      // redirect sign-in only happens when there is no mirror.
+      let token = null;
+      try { token = await getDriveToken(clientId, false); } catch (e) {
+        if (e?.authFailure) throw e;
       }
-      const legacyFile = tree.files.find((f) => f.name === DATA_FILE_NAME);
-      if (legacyFile) {
-        // Normalise BEFORE migrating: the v1 file is whatever the old
-        // app wrote (or, in the worst case, a hand-placed Flask export)
-        // and splitDoc must see the canonical document shape.
-        const doc = normaliseDoc(await downloadJson(token, legacyFile.id));
-        legacy = { id: legacyFile.id, md5: legacyFile.md5Checksum || null, json: JSON.stringify(doc, null, 2) };
-        try {
-          // Migrate: write every part (settings last, the commit
-          // point), then rename the v1 file as the backup. Any failure
-          // leaves the legacy file in charge for this session.
-          const parts = splitDoc(doc);
-          const ordered = [...parts.filter((p) => p.key !== partKey.settings()),
-            ...parts.filter((p) => p.key === partKey.settings())];
-          for (const part of ordered) await uploadPart(token, part);
-          await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${legacy.id}`, {
-            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: LEGACY_BACKUP_NAME }),
-          });
-          legacy = null;
-        } catch { legacyMode = true; }
-        startPolling();
-        return doc;
+      if (token) {
+        try { return await loadFrom(token); } catch (e) {
+          const mirror = readDriveMirror();
+          if (mirror) { readOnly = true; startPolling(); return mirror.doc; }
+          throw e;
+        }
       }
-      return null;
+      const mirror = readDriveMirror();
+      if (mirror) { readOnly = true; startPolling(); return mirror.doc; }
+      return loadFrom(await getDriveToken(clientId, true));
     },
-    async save(doc) { scheduleSave(doc); },
+    get readOnly() { return readOnly; },
+
+    async save(doc) {
+      if (readOnly) { onStatus?.({ state: 'error', detail: t('offlineReadOnly') }); return; }
+      scheduleSave(doc);
+    },
     async flush(doc, interactive = true) {
+      if (readOnly) throw new Error(t('offlineReadOnly'));
       clearTimeout(saveTimer);
       pendingDoc = null;
       const token = await getDriveToken(clientId, interactive);
       await ensureRoot(token);
       await saveNow(token, doc);
+      writeDriveMirror(doc);
     },
     async status() { return { ok: !!cachedToken, detail: partState.size || legacy ? t('driveFileStatus', { folder: driveFolderName() }) : t('driveNoFile') }; },
     // Delete my data (Settings): delete the whole Practiae subtree —
@@ -547,6 +712,7 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
       await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${rootId}`, { method: 'DELETE' });
       rootId = null; legacy = null; legacyMode = false;
       partState.clear(); partBodies.clear(); folderIds.clear();
+      clearDriveMirror();
     },
     destroy() { destroyed = true; clearTimeout(saveTimer); clearInterval(pollTimer); },
   };
