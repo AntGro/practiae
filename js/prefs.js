@@ -85,7 +85,7 @@ export const STRINGS = {
   statusLoadedFromDrive: { en: 'Loaded from Google Drive', fr: 'Chargé depuis Google Drive', es: 'Cargado desde Google Drive' },
   statusDemo: { en: 'Demo data, saved in this browser only', fr: 'Données de démo, enregistrées dans ce navigateur uniquement', es: 'Datos de demostración, guardados solo en este navegador' },
   badgeDemo: { en: 'Demo · local only, no sign-in', fr: 'Démo · local uniquement, sans connexion', es: 'Demo · solo local, sin inicio de sesión' },
-  badgeDrive: { en: 'Google Drive · {folder}/', fr: 'Google Drive · {folder}/', es: 'Google Drive · {folder}/' },
+  badgeDrive: { en: 'Google Drive', fr: 'Google Drive', es: 'Google Drive' },
   badgeLocal: { en: 'Local · this browser', fr: 'Local · ce navigateur', es: 'Local · este navegador' },
   programMeta: { en: '{n} pieces · {d} days', fr: '{n} pièces · {d} jours', es: '{n} piezas · {d} días' },
   currentProgramLabel: { en: 'Current program', fr: 'Programme actuel', es: 'Programa actual' },
