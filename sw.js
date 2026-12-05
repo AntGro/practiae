@@ -4,7 +4,7 @@
 // CACHE_VERSION MUST be bumped whenever any precached file changes —
 // a stale shell is otherwise served indefinitely. tests/tests.js checks
 // that every shell file is listed and every listed file exists.
-const CACHE_VERSION = 'practiae-10';
+const CACHE_VERSION = 'practiae-12';
 
 const PRECACHE_URLS = [
   './',

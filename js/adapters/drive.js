@@ -89,8 +89,11 @@ export function clearDriveEmail() {
 // navigating away), the app boots from the mirror READ-ONLY instead
 // of falling back to the separate local dataset: the user's own
 // data stays visible, writes are refused, and a successful live
-// load (poll probe or Retry) exits read-only mode. Delete my data
-// clears the mirror.
+// load (poll probe or Retry) exits read-only mode. Sign-out and
+// Delete my data clear the mirror. The mirror is deliberately NOT
+// bound to an account: the browser profile is assumed to be one
+// person's (owner's call, 5 Dec 2026) — a second account signing
+// in overwrites it on its first successful load.
 const MIRROR_KEY = 'practiae:drive-mirror';
 export function writeDriveMirror(doc) {
   try {
@@ -239,15 +242,24 @@ const RENEWAL_RETRY_MS = 5 * 60 * 1000;
 let pendingRenewal = null;
 let lastRenewalFailure = 0;
 
-function waitUntilTabUsable() {
-  if (typeof document === 'undefined' || (!document.hidden && document.hasFocus())) return Promise.resolve();
+// Bounded: a renewal that waits forever for a usable tab would
+// wedge every later token request behind it (the single-flight
+// promise never settles). After RENEWAL_WAIT_MS the renewal rejects
+// and the caller falls back as if renewal had failed — the 5-minute
+// cooldown then applies, so a background tab is not retried on
+// every poll.
+const RENEWAL_WAIT_MS = 20000;
+export function waitUntilTabUsable(timeoutMs = RENEWAL_WAIT_MS) {
+  if (typeof document === 'undefined' || (!document.hidden && document.hasFocus())) return Promise.resolve(true);
   return new Promise((resolve) => {
+    const timer = setTimeout(() => { cleanup(); resolve(false); }, timeoutMs);
     const check = () => {
-      if (!document.hidden && document.hasFocus()) {
-        document.removeEventListener('visibilitychange', check);
-        window.removeEventListener('focus', check);
-        resolve();
-      }
+      if (!document.hidden && document.hasFocus()) { cleanup(); resolve(true); }
+    };
+    const cleanup = () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
     };
     document.addEventListener('visibilitychange', check);
     window.addEventListener('focus', check);
@@ -260,7 +272,7 @@ function renewTokenSilently(clientId) {
     return Promise.reject(new Error('renewal_recently_failed'));
   }
   pendingRenewal = (async () => {
-    await waitUntilTabUsable();
+    if (!(await waitUntilTabUsable())) throw new Error('renewal_wait_timeout');
     return new Promise((resolve, reject) => {
       if (typeof google === 'undefined' || !google.accounts?.oauth2) { reject(new Error('gsi_unavailable')); return; }
       const client = google.accounts.oauth2.initTokenClient({

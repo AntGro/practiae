@@ -99,11 +99,17 @@ function persist() {
     if (adapter.kind === 'local') setStatus('saved', t('statusSavedLocally'));
   }).catch((e) => setStatus('error', String(e.message || e)));
 }
+// Drive read-only mode (offline mirror): every mutation path —
+// mutate, mutateNoRender, the frequency sliders, JSON import —
+// refuses through this guard before touching the document, so
+// nothing diverges from the last synced state. The adapter's
+// save/flush refuse as a second line.
+function editRefused() {
+  if (adapter?.readOnly) { setStatus('error', t('offlineReadOnly')); return true; }
+  return false;
+}
 function mutate(fn) {
-  // Drive read-only mode (offline mirror): refuse the edit before it
-  // touches the document, so nothing diverges from the last synced
-  // state. The adapter's save/flush refuse as a second line.
-  if (adapter?.readOnly) { setStatus('error', t('offlineReadOnly')); return; }
+  if (editRefused()) return;
   fn(); renumber(currentProgram(doc)); persist(); render();
 }
 // State update without a render. Used by change handlers on plain inputs
@@ -113,7 +119,10 @@ function mutate(fn) {
 // has to click twice). The input already shows what was typed, so the
 // handler syncs the affected input values directly instead; the next
 // mutate() renders everything.
-function mutateNoRender(fn) { fn(); renumber(currentProgram(doc)); persist(); }
+function mutateNoRender(fn) {
+  if (editRefused()) return;
+  fn(); renumber(currentProgram(doc)); persist();
+}
 
 function prog() { return currentProgram(doc); }
 
@@ -937,7 +946,7 @@ document.addEventListener('click', async (e) => {
     case 'save-group': if (groupDraft.selected.size < 2) { alert(t('pickTwoPieces')); break; }
       mutate(() => { p[groupDraft.kind].push([...groupDraft.selected]); groupDraft = { kind: null, selected: new Set() }; }); break;
     case 'delete-group': mutate(() => { p[el.dataset.kind].splice(+el.dataset.index, 1); }); break;
-    case 'sign-out-drive': clearDriveToken(); if (mode === 'drive') await switchMode('local'); setStatus('saved', t('statusSignedOut')); break;
+    case 'sign-out-drive': clearDriveToken(); clearDriveMirror(); if (mode === 'drive') await switchMode('local'); setStatus('saved', t('statusSignedOut')); break;
     case 'retry-drive': { hideDriveError(); const err = await switchMode('drive');
       // switchMode returns the raw failure message (the save status adds
       // a "Save failed: " prefix, which does not belong in the banner).
@@ -971,6 +980,7 @@ document.addEventListener('input', (e) => {
   if (slider) {
     const p = prog(); const piece = p.pieces.find((x) => x.id === slider.dataset.pieceSlider);
     if (!piece) return;
+    if (editRefused()) { slider.value = String(piece.perc); return; }
     // The native step is 1% (see utils.js): the day grid is enforced
     // here, in JS, and both sliders are set to the snapped value.
     piece.perc = snapPerc(+slider.value, p.num_days);
@@ -1062,6 +1072,7 @@ document.addEventListener('change', (e) => {
     e.target.value = p.day_names.join(', ');
   }
   if (e.target.id === 'import-file' && e.target.files?.[0]) {
+    if (editRefused()) { e.target.value = ''; return; }
     const file = e.target.files[0];
     file.text().then((text) => {
       try { doc = normaliseDoc(JSON.parse(text)); filterTags = []; persist(); render(); }

@@ -477,6 +477,23 @@ try {
           === JSON.stringify(JSON.parse(before).doc);
       } catch { return false; }
     }, mirrorBefore)));
+  const sliderSnap = await offPage.evaluate(() => {
+    const sl = document.querySelector('[data-piece-slider]');
+    const before = sl.value;
+    sl.value = before === '100' ? '40' : '100';
+    sl.dispatchEvent(new Event('input', { bubbles: true }));
+    return { before, after: document.querySelector('[data-piece-slider]').value };
+  });
+  check('offline: frequency slider is refused and snaps back',
+    sliderSnap.before === sliderSnap.after);
+  await offPage.setInputFiles('#import-file', {
+    name: 'import.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ programs: [{ name: 'Imported Offline', pieces: [] }] })),
+  });
+  await offPage.waitForTimeout(400);
+  check('offline: JSON import is refused read-only',
+    (await offPage.locator('#program-list .program-item').count()) === 1 &&
+    !((await offPage.locator('#program-list').textContent()) || '').includes('Imported Offline'));
   await offPage.unroute('https://www.googleapis.com/**');
   await offFake.install(offPage);
   await offPage.click('#drive-error [data-action="retry-drive"]');
@@ -487,6 +504,11 @@ try {
   await offPage.click('.programs-add');
   check('offline: editing works again after recovery',
     (await offPage.locator('#program-list .program-item').count()) === 2);
+  await offPage.click('[data-action="open-settings"]');
+  await offPage.click('[data-action="sign-out-drive"]');
+  check('offline: sign-out clears the mirror',
+    (await offPage.evaluate(() => localStorage.getItem('practiae:drive-mirror'))) === null &&
+    ((await offPage.locator('#mode-badge').textContent()) || '').includes('Local'));
   await offPage.close();
 
   // Boot window: the static buttons are clickable while the document is

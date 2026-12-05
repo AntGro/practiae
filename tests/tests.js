@@ -10,7 +10,7 @@ import { normaliseDoc, normaliseProgram, blankProgram, seedFromDefault, groupsAs
 import { buildSession, pieceStatus, dueLabel, todayStr, daysBetween, formatDayLabel, lastPlayedById, playedIdsOn } from '../js/session.js';
 import { formatDuration, parseDuration, freqDays, snapPerc, freqLabel, durationFromMinSec } from '../js/utils.js';
 import { t, setLang, getLang, setTheme, getTheme, applyTheme, STRINGS, LANGS } from '../js/prefs.js';
-import { signInErrorMessage, parseRedirectHash, writeDriveMirror, readDriveMirror, clearDriveMirror } from '../js/adapters/drive.js';
+import { signInErrorMessage, parseRedirectHash, writeDriveMirror, readDriveMirror, clearDriveMirror, waitUntilTabUsable } from '../js/adapters/drive.js';
 import { splitDoc, assembleDoc } from '../js/parts.js';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
@@ -279,6 +279,25 @@ check('parts: missing parts degrade to empty defaults', () => {
     const d = normaliseDoc({ programs: [{ name: 'T', pieces: [{ title: 'A', tags: ['Gammes'] }],
       tag_colors: { Gammes: '#FF0000', Ghost: '#00ff00', Bad: 'red' } }] });
     assert.deepEqual(d.programs[0].tag_colors, { Gammes: '#ff0000' });
+  });
+  // Renewal tab wait: bounded — false on timeout while the tab
+  // stays unusable, true at once once it is usable.
+  globalThis.document = {
+    hidden: true,
+    hasFocus: () => false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+  const waitWhileHidden = await waitUntilTabUsable(40);
+  globalThis.document.hidden = false;
+  globalThis.document.hasFocus = () => true;
+  const waitWhileUsable = await waitUntilTabUsable(40);
+  delete globalThis.document;
+  delete globalThis.window;
+  check('drive renewal: the tab-usable wait is bounded', () => {
+    assert.equal(waitWhileHidden, false);
+    assert.equal(waitWhileUsable, true);
   });
   // Offline mirror: round-trip, shape validation, clear.
   check('drive mirror: write/read/clear round-trip with validation', () => {
