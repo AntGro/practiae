@@ -194,22 +194,26 @@ function clearHash() {
 export async function getDriveToken(clientId, interactive = true) {
   // An OAuth redirect return carries the token (or the error) in the fragment.
   const ret = typeof location !== 'undefined' ? parseRedirectHash(location.hash) : null;
-  if (ret?.token) {
-    // CSRF guard: when a state was stored before navigating away, the
-    // return must echo it.
+  if (ret) {
+    // CSRF guard, fail closed: a redirect return is only trusted when
+    // it echoes the state stored before navigating away. A missing or
+    // mismatched state means this fragment was not provoked by our
+    // sign-in (e.g. a crafted link carrying someone else's token) —
+    // never adopt its token, and never trust its error either.
     let expected = null;
     try { expected = sessionStorage.getItem(STATE_KEY); sessionStorage.removeItem(STATE_KEY); } catch {}
     clearHash();
-    if (expected && ret.state !== expected) {
+    if (!expected || ret.state !== expected) {
       throw Object.assign(new Error(signInErrorMessage('state mismatch')), { authFailure: true });
     }
+  }
+  if (ret?.token) {
     cachedToken = ret.token;
     tokenExpiry = Date.now() + ret.expiresIn * 1000;
     persistToken(cachedToken, tokenExpiry);
     return cachedToken;
   }
   if (ret?.error) {
-    clearHash();
     // A redirect-return error is the answer to an explicit sign-in
     // attempt: callers must surface it, never retry or mask it.
     throw Object.assign(new Error(signInErrorMessage(ret.error)), { authFailure: true });
@@ -229,7 +233,9 @@ export async function getDriveToken(clientId, interactive = true) {
   // Remember the chosen mode across the round trip: the return lands on
   // the bare app page, without the hero's ?drive=1.
   try { localStorage.setItem('practiae:mode', 'drive'); } catch {}
-  const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const stateBytes = new Uint8Array(16);
+  crypto.getRandomValues(stateBytes);
+  const state = [...stateBytes].map((b) => b.toString(16).padStart(2, '0')).join('');
   try { sessionStorage.setItem(STATE_KEY, state); } catch {}
   const params = new URLSearchParams({
     client_id: clientId,
