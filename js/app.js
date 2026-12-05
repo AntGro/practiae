@@ -746,6 +746,10 @@ function openNotesDialog(id) {
 // ---------- actions ----------
 async function doGenerate(btn) {
   const p = prog(); if (!p) return;
+  // Read-only (offline mirror): refuse BEFORE the assignments below
+  // touch the document — mutate() refusing afterwards would leave
+  // selected_day already reset in memory.
+  if (editRefused()) return;
   await guard(btn, async () => {
     routineDay = 0; // a new routine/session opens on day 1 in the day view
     p.selected_day = 0; // persisted by the mutate() below, like the routine

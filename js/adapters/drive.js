@@ -62,8 +62,22 @@ function loadPersistedToken() {
 function persistToken(token, expiry) {
   try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ token, expiry })); } catch {}
 }
+// Renewal generation: bumped by every clearDriveToken() (sign-out,
+// a 401, Delete my data). A silent renewal captures the generation
+// when it starts; if it has moved by the time the tab becomes
+// usable or the GIS callback fires, the renewal is invalidated —
+// its token is dropped, never persisted — so a sign-out cannot be
+// undone by a renewal that was already in flight. (DeLaClaw's
+// waiter carries the same guard.)
+let renewalGeneration = 0;
+function renewalInvalidatedError() {
+  const e = new Error('renewal_invalidated');
+  e.invalidated = true;
+  return e;
+}
 export function clearDriveToken() {
   cachedToken = null; tokenExpiry = 0; pendingToken = null;
+  renewalGeneration += 1;
   try { sessionStorage.removeItem(TOKEN_KEY); } catch {}
 }
 
@@ -271,8 +285,10 @@ function renewTokenSilently(clientId) {
   if (Date.now() - lastRenewalFailure < RENEWAL_RETRY_MS) {
     return Promise.reject(new Error('renewal_recently_failed'));
   }
+  const generation = renewalGeneration;
   pendingRenewal = (async () => {
     if (!(await waitUntilTabUsable())) throw new Error('renewal_wait_timeout');
+    if (generation !== renewalGeneration) throw renewalInvalidatedError();
     return new Promise((resolve, reject) => {
       if (typeof google === 'undefined' || !google.accounts?.oauth2) { reject(new Error('gsi_unavailable')); return; }
       const client = google.accounts.oauth2.initTokenClient({
@@ -280,6 +296,7 @@ function renewTokenSilently(clientId) {
         scope: DRIVE_SCOPE,
         hint: getStoredDriveEmail() || undefined,
         callback: (resp) => {
+          if (generation !== renewalGeneration) { reject(renewalInvalidatedError()); return; }
           if (resp.error) { reject(new Error(resp.error)); return; }
           cachedToken = resp.access_token;
           tokenExpiry = Date.now() + (resp.expires_in || 3600) * 1000;

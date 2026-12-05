@@ -114,6 +114,7 @@ try {
     let seq = 0;
     const files = new Map();
     const uploads = [];
+    let failNext401 = false;
     const add = ({ name, mimeType = 'application/json', parents = [], body = null }) => {
       const id = `fake-${++seq}`;
       const f = { id, name, mimeType, parents, body, v: 0, md5: null };
@@ -139,6 +140,7 @@ try {
         const req = route.request();
         const url = new URL(req.url());
         const json = (obj, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(obj) });
+        if (failNext401) { failNext401 = false; return json({ error: { message: 'Invalid Credentials' } }, 401); }
         const idMatch = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/);
         const upMatch = url.pathname.match(/^\/upload\/drive\/v3\/files(?:\/([^/]+))?$/);
         if (url.pathname === '/drive/v3/about') return json({ user: { emailAddress: 'fake@example.com' } });
@@ -181,7 +183,7 @@ try {
         return json({});
       });
     };
-    return { files, uploads, install,
+    return { files, uploads, install, failNextRequest: () => { failNext401 = true; },
       byName: (name) => [...files.values()].filter((f) => f.name === name),
       waitFor: async (page, fn, what) => { for (let i = 0; i < 60 && !fn(); i++) await page.waitForTimeout(250); if (!fn()) throw new Error(`fake Drive: timed out waiting for ${what}`); } };
   }
@@ -422,6 +424,94 @@ try {
       (await renewPage.locator('#footer-backend a.footer-drive-link').getAttribute('href')) || '') &&
     (await renewPage.locator('#footer-backend a.footer-drive-link svg').count()) === 1);
   await renewPage.close();
+
+  // Sign-out during an in-flight renewal: connect normally, then
+  // a one-shot 401 from the fake Drive clears the token (the
+  // adapter's 401 path); the next save needs a fresh renewal,
+  // which the stub holds. Signing out while it is held must
+  // invalidate it — releasing the callback afterwards must not
+  // resurrect the cleared token.
+  const raceFake = makeFakeDrive();
+  const racePage = await browser.newPage();
+  await raceFake.install(racePage);
+  await racePage.addInitScript(() => {
+    try { localStorage.setItem('practiae_drive_email', 'fake@example.com'); } catch {}
+    window.__renewalCount = 0;
+    window.__heldCallback = null;
+    window.google = { accounts: { oauth2: { initTokenClient: (cfg) => ({
+      requestAccessToken: () => {
+        window.__renewalCount += 1;
+        if (window.__renewalCount === 1) {
+          cfg.callback({ access_token: 'first-token', expires_in: 3600, scope: 'https://www.googleapis.com/auth/drive.file' });
+        } else {
+          window.__heldCallback = cfg.callback;
+        }
+      },
+    }) } } };
+  });
+  await racePage.goto(`${ROOT}app.html?mode=local`, { waitUntil: 'networkidle' });
+  await racePage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await racePage.click('#connect-drive-btn');
+  await racePage.waitForFunction(
+    () => (document.querySelector('#mode-badge')?.textContent || '').includes('Google Drive'),
+    { timeout: 15000 }).catch(() => {});
+  raceFake.failNextRequest(); // the next save's fetch 401s and clears the token
+  for (let i = 0; i < 4 && !(await racePage.evaluate(() => !!window.__heldCallback)); i++) {
+    await racePage.click('.programs-add');
+    await racePage.waitForTimeout(3000);
+  }
+  await racePage.click('[data-action="open-settings"]');
+  await racePage.click('[data-action="sign-out-drive"]');
+  await racePage.evaluate(() => {
+    const cb = window.__heldCallback; window.__heldCallback = null;
+    cb({ access_token: 'late-token', expires_in: 3600 });
+  });
+  await racePage.waitForTimeout(800);
+  check('drive: sign-out during a renewal — the late callback does not restore the token',
+    (await racePage.evaluate(() => sessionStorage.getItem('practiae_drive_token'))) === null &&
+    ((await racePage.locator('#mode-badge').textContent()) || '').includes('Local'));
+  await racePage.close();
+
+  // Offline Generate: with a routine generated and day 2 selected
+  // (selected_day = 1, mirrored), going offline and clicking
+  // Generate must refuse BEFORE touching the document — after
+  // signing out to local (which saves the current document), the
+  // local day part must still say day 2.
+  const genFake = makeFakeDrive();
+  const genPage = await browser.newPage();
+  await genFake.install(genPage);
+  await genPage.goto(`${ROOT}app.html?drive=1`, { waitUntil: 'networkidle' });
+  await genPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await genPage.click('[data-action="generate"] >> nth=0');
+  await genPage.waitForSelector('#routine-box td[data-day="1"], #routine-box .day-chip[data-day="1"]', { timeout: 15000, state: 'attached' }).catch(() => {});
+  await genPage.click('[data-action="routine-view"][data-view="day"]');
+  await genPage.evaluate(() => document.querySelector('[data-action="routine-day"][data-day="1"]')?.click());
+  await genPage.waitForFunction(() => {
+    try { return JSON.parse(localStorage.getItem('practiae:drive-mirror')).doc.programs[0].selected_day === 1; } catch { return false; }
+  }, { timeout: 20000 }).catch(() => {});
+  check('offline-gen: setup — day 2 selected and mirrored',
+    await genPage.evaluate(() => { try { return JSON.parse(localStorage.getItem('practiae:drive-mirror')).doc.programs[0].selected_day === 1; } catch { return false; } }));
+  await genPage.unroute('https://www.googleapis.com/**');
+  await genPage.reload({ waitUntil: 'networkidle' });
+  await genPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await genPage.click('[data-action="generate"] >> nth=0');
+  await genPage.waitForTimeout(600);
+  const genStatus = (await genPage.locator('#save-status').getAttribute('data-state')) || '';
+  await genPage.click('[data-action="open-settings"]');
+  await genPage.click('[data-action="sign-out-drive"]');
+  await genPage.waitForTimeout(400);
+  const localSelectedDay = await genPage.evaluate(() => {
+    for (let i = 0; i < localStorage.length; i++) {
+      try {
+        const v = JSON.parse(localStorage.getItem(localStorage.key(i)));
+        if (v && typeof v.selected_day === 'number') return v.selected_day;
+      } catch {}
+    }
+    return null;
+  });
+  check('offline: Generate refuses read-only and selected_day survives the sign-out save',
+    genStatus === 'error' && localSelectedDay === 1);
+  await genPage.close();
 
   // Footer anchoring: on a page shorter than the viewport (an empty
   // program, tall window), the footer sits at the viewport bottom,
