@@ -563,6 +563,19 @@ try {
     genStatus === 'error' && localSelectedDay === 1);
   await genPage.close();
 
+  // Crafted redirect fragment: a link carrying a token the app never
+  // asked for (no stored OAuth state) must NOT be adopted — the state
+  // check fails closed. The app boots in local mode and no Drive
+  // token lands in sessionStorage.
+  const craftPage = await browser.newPage();
+  await makeFakeDrive().install(craftPage);
+  await craftPage.goto(`${ROOT}app.html#access_token=evil-token&token_type=Bearer&expires_in=3600&state=forged`, { waitUntil: 'networkidle' });
+  await craftPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  check('crafted fragment: unrequested token is rejected (fail-closed state check)',
+    (await craftPage.evaluate(() => sessionStorage.getItem('practiae_drive_token'))) === null &&
+    ((await craftPage.locator('#mode-badge').textContent()) || '').includes('Local'));
+  await craftPage.close();
+
   // Footer anchoring: on a page shorter than the viewport (an empty
   // program, tall window), the footer sits at the viewport bottom,
   // not right under the content.
