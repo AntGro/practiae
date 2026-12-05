@@ -460,9 +460,11 @@ try {
     await racePage.click('.programs-add');
     await racePage.waitForTimeout(3000);
   }
+  const raceHeld = await racePage.evaluate(() => !!window.__heldCallback);
+  check('drive: the renewal is actually held before the sign-out', raceHeld);
   await racePage.click('[data-action="open-settings"]');
   await racePage.click('[data-action="sign-out-drive"]');
-  await racePage.evaluate(() => {
+  if (raceHeld) await racePage.evaluate(() => {
     const cb = window.__heldCallback; window.__heldCallback = null;
     cb({ access_token: 'late-token', expires_in: 3600 });
   });
@@ -471,6 +473,54 @@ try {
     (await racePage.evaluate(() => sessionStorage.getItem('practiae_drive_token'))) === null &&
     ((await racePage.locator('#mode-badge').textContent()) || '').includes('Local'));
   await racePage.close();
+
+  // Never-release variant: sign out while a renewal is held and
+  // NEVER fire its callback. Sign-out must settle the pending
+  // renewal — otherwise the single-flight promise wedges and the
+  // reconnect below hangs on it instead of starting a fresh
+  // renewal (the stub answers renewal #3 immediately).
+  const wedgeFake = makeFakeDrive();
+  const wedgePage = await browser.newPage();
+  await wedgeFake.install(wedgePage);
+  await wedgePage.addInitScript(() => {
+    try { localStorage.setItem('practiae_drive_email', 'fake@example.com'); } catch {}
+    window.__renewalCount = 0;
+    window.__heldCallback = null;
+    window.google = { accounts: { oauth2: { initTokenClient: (cfg) => ({
+      requestAccessToken: () => {
+        window.__renewalCount += 1;
+        if (window.__renewalCount === 2) { window.__heldCallback = cfg.callback; return; }
+        cfg.callback({ access_token: `token-${window.__renewalCount}`, expires_in: 3600, scope: 'https://www.googleapis.com/auth/drive.file' });
+      },
+    }) } } };
+  });
+  await wedgePage.goto(`${ROOT}app.html?mode=local`, { waitUntil: 'networkidle' });
+  await wedgePage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await wedgePage.click('#connect-drive-btn');
+  await wedgePage.waitForFunction(
+    () => (document.querySelector('#mode-badge')?.textContent || '').includes('Google Drive'),
+    { timeout: 15000 }).catch(() => {});
+  wedgeFake.failNextRequest();
+  for (let i = 0; i < 4 && !(await wedgePage.evaluate(() => !!window.__heldCallback)); i++) {
+    await wedgePage.click('.programs-add');
+    await wedgePage.waitForTimeout(3000);
+  }
+  const wedgeHeld = await wedgePage.evaluate(() => !!window.__heldCallback);
+  check('drive: the never-release renewal is actually held', wedgeHeld);
+  await wedgePage.click('[data-action="open-settings"]');
+  await wedgePage.click('[data-action="sign-out-drive"]');
+  await wedgePage.click('#settings-dialog [data-action="close-dialog"]');
+  // The held callback is deliberately never fired.
+  await wedgePage.click('#connect-drive-btn');
+  await wedgePage.waitForFunction(
+    () => (document.querySelector('#mode-badge')?.textContent || '').includes('Google Drive'),
+    { timeout: 15000 }).catch(() => {});
+  check('drive: sign-out settles a never-answered renewal — reconnect starts a fresh one',
+    wedgeHeld &&
+    (await wedgePage.evaluate(() => window.__renewalCount)) === 3 &&
+    ((await wedgePage.evaluate(() => sessionStorage.getItem('practiae_drive_token'))) || '').includes('token-3') &&
+    ((await wedgePage.locator('#mode-badge').textContent()) || '').includes('Google Drive'));
+  await wedgePage.close();
 
   // Offline Generate: with a routine generated and day 2 selected
   // (selected_day = 1, mirrored), going offline and clicking

@@ -78,6 +78,15 @@ function renewalInvalidatedError() {
 export function clearDriveToken() {
   cachedToken = null; tokenExpiry = 0; pendingToken = null;
   renewalGeneration += 1;
+  // Settle the in-flight renewal too: generation invalidation alone
+  // only helps when the GIS callback eventually fires — if it never
+  // does, the single-flight promise would wedge every later renewal
+  // behind it for the rest of the session.
+  if (cancelPendingRenewal) {
+    const cancel = cancelPendingRenewal;
+    cancelPendingRenewal = null;
+    cancel(renewalInvalidatedError());
+  }
   try { sessionStorage.removeItem(TOKEN_KEY); } catch {}
 }
 
@@ -254,6 +263,7 @@ export async function getDriveToken(clientId, interactive = true) {
 // there renewal simply fails and falls back.
 const RENEWAL_RETRY_MS = 5 * 60 * 1000;
 let pendingRenewal = null;
+let cancelPendingRenewal = null; // rejects the in-flight renewal's GIS stage
 let lastRenewalFailure = 0;
 
 // Bounded: a renewal that waits forever for a usable tab would
@@ -286,10 +296,11 @@ function renewTokenSilently(clientId) {
     return Promise.reject(new Error('renewal_recently_failed'));
   }
   const generation = renewalGeneration;
-  pendingRenewal = (async () => {
+  const mine = pendingRenewal = (async () => {
     if (!(await waitUntilTabUsable())) throw new Error('renewal_wait_timeout');
     if (generation !== renewalGeneration) throw renewalInvalidatedError();
     return new Promise((resolve, reject) => {
+      cancelPendingRenewal = reject;
       if (typeof google === 'undefined' || !google.accounts?.oauth2) { reject(new Error('gsi_unavailable')); return; }
       const client = google.accounts.oauth2.initTokenClient({
         client_id: clientId,
@@ -308,8 +319,19 @@ function renewTokenSilently(clientId) {
       client.requestAccessToken({ prompt: '' });
     });
   })().then(
-    (token) => { pendingRenewal = null; return token; },
-    (err) => { pendingRenewal = null; lastRenewalFailure = Date.now(); throw err; },
+    (token) => {
+      // Identity-checked cleanup: a stale chain settling late must
+      // not clear a newer renewal's state.
+      if (pendingRenewal === mine) { pendingRenewal = null; cancelPendingRenewal = null; }
+      return token;
+    },
+    (err) => {
+      if (pendingRenewal === mine) { pendingRenewal = null; cancelPendingRenewal = null; }
+      // Invalidation is a local decision (sign-out, a 401), not a
+      // Google failure — it does not start the failure cooldown.
+      if (!err?.invalidated) lastRenewalFailure = Date.now();
+      throw err;
+    },
   );
   return pendingRenewal;
 }
