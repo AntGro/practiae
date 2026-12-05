@@ -5,7 +5,7 @@
 // One document-level click handler (data-action) — no per-element onclick.
 
 import { esc, uid, guard, download, clamp, formatDuration, freqDays, snapPerc, freqLabel, durationFromMinSec } from './utils.js';
-import { resolveClientId, saveClientId } from './config.js';
+import { resolveClientId, saveClientId, SCHEMA_VERSION } from './config.js';
 import { blankPiece, blankProgram, normaliseDoc, seedFromDefault, currentProgram,
   renumber, groupsAsRanks, generationPieces, piecesPerDay, convertMode } from './store.js';
 import { buildSession, todayStr, dueLabel, lastPlayedById, playedIdsOn, formatDayLabel } from './session.js';
@@ -627,6 +627,7 @@ const DRIVE_LOGO_SVG = '<svg viewBox="0 0 192 192" xmlns="http://www.w3.org/2000
 
 function renderFooter() {
   const fv = $('#footer-version'); if (fv) fv.textContent = `v${APP_VERSION}`;
+  const fs = $('#footer-schema'); if (fs) fs.textContent = t('footerData', { v: SCHEMA_VERSION });
   const fp = $('#footer-programs'); if (!fp || !doc) return;
   const n = doc.programs.length;
   fp.textContent = t(n === 1 ? 'footerProgramOne' : 'footerPrograms', { n });

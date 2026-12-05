@@ -162,6 +162,7 @@ export const STRINGS = {
   footerPieces: { en: '{n} pieces', fr: '{n} pièces', es: '{n} piezas' },
   footerPieceOne: { en: '1 piece', fr: '1 pièce', es: '1 pieza' },
   footerBackendDrive: { en: 'Google Drive', fr: 'Google Drive', es: 'Google Drive' },
+  footerData: { en: 'Data {v}', fr: 'Données {v}', es: 'Datos {v}' },
   footerBackendLocal: { en: 'This browser', fr: 'Ce navigateur', es: 'Este navegador' },
   footerBackendDemo: { en: 'Demo data', fr: 'Données de démo', es: 'Datos de demostración' },
   daysFor: { en: 'Days for {title} (1–{n})', fr: 'Jours pour {title} (1–{n})', es: 'Días para {title} (1–{n})' },

@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Practiae pre-commit — DeLaClaw-style version discipline.
+# One-time setup per clone:  git config core.hooksPath .githooks
+#
+# Rule: a commit that changes any file other than VERSION itself must
+# stage VERSION with `latest` strictly increased vs HEAD. The hook
+# then regenerates js/version.js and the sw.js CACHE_VERSION line
+# from VERSION and stages them, so the three stamps can never drift.
+# (tests/tests.js pins them together as a second line of defence.)
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+mapfile -t staged < <(git diff --cached --name-only)
+[ "${#staged[@]}" -eq 0 ] && exit 0
+
+non_version=0
+version_staged=0
+for f in "${staged[@]}"; do
+  if [ "$f" = "VERSION" ]; then version_staged=1; else non_version=1; fi
+done
+
+head_latest=""
+if git rev-parse -q --verify HEAD >/dev/null 2>&1; then
+  head_latest="$(git show HEAD:VERSION 2>/dev/null | sed -n 's/^latest=//p' || true)"
+fi
+staged_latest="$(git show :VERSION 2>/dev/null | sed -n 's/^latest=//p' || true)"
+
+# Pure-bash x.y.z comparison (portable: no GNU sort -V on macOS).
+version_gt() { # $1 > $2 ?
+  local IFS=.
+  local -a a=($1) b=($2)
+  local i
+  for i in 0 1 2; do
+    local x="${a[i]:-0}" y="${b[i]:-0}"
+    [ "$x" -gt "$y" ] && return 0
+    [ "$x" -lt "$y" ] && return 1
+  done
+  return 1
+}
+
+if [ "$non_version" -eq 1 ]; then
+  if [ "$version_staged" -eq 0 ]; then
+    echo "pre-commit: VERSION must be staged, with latest increased, on every commit." >&2
+    exit 1
+  fi
+  if [ -n "$head_latest" ] && ! version_gt "$staged_latest" "$head_latest"; then
+    echo "pre-commit: VERSION latest must increase (HEAD has $head_latest, staged $staged_latest)." >&2
+    exit 1
+  fi
+fi
+
+if [ -n "$staged_latest" ]; then
+  {
+    echo "// Derived from VERSION (repo root) — keep in sync; tests/tests.js pins"
+    echo "// VERSION, this file and sw.js CACHE_VERSION together."
+    echo "export const APP_VERSION = '$staged_latest';"
+  } > js/version.js
+  sed "s/const CACHE_VERSION = 'practiae-[^']*'/const CACHE_VERSION = 'practiae-$staged_latest'/" sw.js > sw.js.tmp
+  mv sw.js.tmp sw.js
+  git add js/version.js sw.js
+fi
+exit 0
