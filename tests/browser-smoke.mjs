@@ -365,7 +365,8 @@ try {
   check('footer: stats and backend render',
     (await tagPage.locator('#footer-programs').textContent()).includes('program') &&
     (await tagPage.locator('#footer-pieces').textContent()).includes('pieces') &&
-    (await tagPage.locator('#footer-backend').textContent()) === 'This browser');
+    (await tagPage.locator('#footer-backend').textContent()) === 'This browser' &&
+    /^v\d+\.\d+\.\d+$/.test((await tagPage.locator('#footer-version').textContent()).trim()));
   await tagPage.click('[data-action="edit-tag"][data-tag="Gammes"]');
   await tagPage.fill('.tag-rename-input', 'Gammes X');
   await tagPage.press('.tag-rename-input', 'Enter');
