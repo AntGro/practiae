@@ -1,10 +1,12 @@
 // Service worker for Practiae (PWA), modelled on DeLaClaw's: the whole
 // app shell is precached under a versioned cache, so the installed app
 // opens offline and updates atomically when the version moves.
-// CACHE_VERSION MUST be bumped whenever any precached file changes —
-// a stale shell is otherwise served indefinitely. tests/tests.js checks
-// that every shell file is listed and every listed file exists.
-const CACHE_VERSION = 'practiae-16';
+// CACHE_VERSION derives from the app version in VERSION (repo root):
+// it is 'practiae-<APP_VERSION>', and the app version bumps on every
+// commit — so the cache moves with every release and a stale shell is
+// never served. tests/tests.js pins VERSION, js/version.js and this
+// file together, and checks that every shell file is precached.
+const CACHE_VERSION = 'practiae-1.0.0';
 
 const PRECACHE_URLS = [
   './',
@@ -35,6 +37,7 @@ const PRECACHE_URLS = [
   'js/store.js',
   'js/sw-register.js',
   'js/utils.js',
+  'js/version.js',
   'js/welcome.js',
   'js/adapters/drive.js',
   'js/adapters/local.js',

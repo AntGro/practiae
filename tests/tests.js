@@ -740,4 +740,18 @@ check('pwa: service worker precache list is exact and complete', () => {
   for (const icon of manifest.icons) assert.ok(existsSync(new URL('../' + icon.src, import.meta.url)), `manifest icon missing: ${icon.src}`);
 });
 
+// App versioning (DeLaClaw's two tracks): the app version lives in
+// VERSION, is stamped into js/version.js, and sw.js CACHE_VERSION
+// derives from it — the three must never drift. The data version is
+// the separate SCHEMA_VERSION in js/config.js.
+check('versioning: VERSION, js/version.js and sw.js CACHE_VERSION agree', () => {
+  const versionFile = readFileSync(new URL('../VERSION', import.meta.url), 'utf8');
+  const latest = versionFile.match(/^latest=(\d+\.\d+\.\d+)$/m)?.[1];
+  assert.ok(latest, 'VERSION has a latest=x.y.z line');
+  const versionJs = readFileSync(new URL('../js/version.js', import.meta.url), 'utf8');
+  assert.ok(versionJs.includes(`export const APP_VERSION = '${latest}'`), 'js/version.js APP_VERSION matches VERSION');
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.ok(sw.includes(`const CACHE_VERSION = 'practiae-${latest}'`), 'sw.js CACHE_VERSION derives from the app version');
+});
+
 console.log(`\n${passed} tests passed`);

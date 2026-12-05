@@ -1,0 +1,16 @@
+# Practiae Version
+#
+# Format: X.Y.Z (semantic versioning)
+#
+# latest — app version: patch bumped on every commit,
+#          minor on features, major on breaking schema changes
+#
+# DB (data) version is SCHEMA_VERSION in js/config.js and is stamped
+# into every stored file; it advances only when the data layout
+# changes, independently of the app version.
+#
+# js/version.js and sw.js CACHE_VERSION derive from this file:
+# CACHE_VERSION is 'practiae-<latest>'. Bump latest on every commit
+# that changes a precached file. tests/tests.js pins all three
+# together.
+latest=1.0.0
