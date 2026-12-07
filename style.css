@@ -463,6 +463,17 @@ main { padding-bottom: 2rem; }
 .footer-link:hover svg { opacity: 1; }
 .footer-copyright { color: var(--muted); font-size: .75rem; letter-spacing: .02em; opacity: .7; }
 .footer-backend { display: flex; align-items: center; gap: 5px; font-size: .7rem; letter-spacing: .02em; }
+
+/* Drag reorder (pieces): press-and-hold lifts the row/card — the
+   ghost follows the pointer under the grabbing cursor, the original
+   stays as a dimmed placeholder. */
+#pieces-body tr[data-piece-id], .piece-card { cursor: grab; -webkit-touch-callout: none; }
+#pieces-body tr[data-piece-id] input, #pieces-body tr[data-piece-id] select, #pieces-body tr[data-piece-id] textarea,
+.piece-card input, .piece-card select, .piece-card textarea { cursor: auto; }
+body.piece-drag-active, body.piece-drag-active * { cursor: grabbing !important; }
+#pieces-body tr.drag-source, .piece-card.drag-source { opacity: .35; }
+.piece-drag-ghost { position: fixed; z-index: 1000; pointer-events: none; margin: 0; opacity: .97; box-shadow: 0 10px 28px rgba(0, 0, 0, .28); }
+table.drag-ghost-table { border-collapse: collapse; background: var(--surface); }
 @media (max-width: 800px) {
   .site-footer .footer-row { flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 10px; }
   .site-footer .db-stats { gap: 10px; flex-wrap: wrap; }

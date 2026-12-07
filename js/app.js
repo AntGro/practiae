@@ -296,6 +296,167 @@ function resetTagColor(tag) {
   mutate(() => { delete p.tag_colors[tag]; });
 }
 
+// ---------- drag reorder (pieces) ----------
+// DeLaClaw's interaction model: press-and-hold (150 ms) lifts the
+// row/card — a ghost clone follows the pointer under the grabbing
+// cursor while the original stays in the list as a dimmed
+// placeholder and is re-inserted live at the drop position, with a
+// FLIP glide on the siblings it passes. Moving before the hold
+// fires cancels, so clicks, inline edits and scrolling are
+// untouched; interactive children (sliders, buttons, inputs) never
+// start a drag.
+const DRAG_HOLD_MS = 150;
+const DRAG_THRESHOLD = 8;
+let pieceDrag = null;
+
+function setupPieceDrag(container, itemSelector) {
+  if (!container) return;
+  container.addEventListener('contextmenu', (e) => { if (pieceDrag) e.preventDefault(); });
+  container.addEventListener('pointerdown', (e) => {
+    if (pieceDrag || e.button > 0) return;
+    const item = e.target.closest(itemSelector);
+    if (!item || !container.contains(item) || !item.dataset.pieceId) return;
+    if (e.target.closest('input, button, select, a, textarea, [contenteditable]')) return;
+    const state = pieceDrag = {
+      id: item.dataset.pieceId, item, container, itemSelector,
+      programId: prog()?.id, pointerId: e.pointerId,
+      startX: e.clientX, startY: e.clientY, lastY: e.clientY,
+      active: false, ghost: null, raf: 0, timer: 0,
+    };
+    state.timer = setTimeout(() => activatePieceDrag(state), DRAG_HOLD_MS);
+    state.onMove = (ev) => {
+      if (!state.active) {
+        if (Math.abs(ev.clientX - state.startX) > DRAG_THRESHOLD
+          || Math.abs(ev.clientY - state.startY) > DRAG_THRESHOLD) cancelPieceDrag(state);
+        return;
+      }
+      ev.preventDefault();
+      movePieceDrag(state, ev.clientY);
+    };
+    state.onUp = () => { if (state.active) finishPieceDrag(state); else cancelPieceDrag(state); };
+    state.onKey = (ev) => { if (ev.key === 'Escape') cancelPieceDrag(state); };
+    state.onTouchMove = (ev) => { if (state.active) ev.preventDefault(); };
+    window.addEventListener('pointermove', state.onMove, { passive: false });
+    window.addEventListener('pointerup', state.onUp);
+    window.addEventListener('pointercancel', state.onUp);
+    window.addEventListener('keydown', state.onKey);
+    item.addEventListener('touchmove', state.onTouchMove, { passive: false });
+  });
+}
+
+function activatePieceDrag(state) {
+  if (pieceDrag !== state) return;
+  if (editRefused()) { cancelPieceDrag(state); return; }
+  const { item } = state;
+  if (!item.isConnected) { cancelPieceDrag(state); return; }
+  const rect = item.getBoundingClientRect();
+  state.active = true;
+  state.offsetY = state.startY - rect.top;
+  // The ghost is a clone, so it keeps the item's exact styling; a
+  // table row is cloned inside a table shell so its row CSS applies.
+  let ghost;
+  if (item.tagName === 'TR') {
+    ghost = document.createElement('table');
+    ghost.className = `${item.closest('table').className} drag-ghost-table`;
+    const tbody = document.createElement('tbody');
+    tbody.appendChild(item.cloneNode(true));
+    ghost.appendChild(tbody);
+  } else {
+    ghost = item.cloneNode(true);
+  }
+  ghost.classList.add('piece-drag-ghost');
+  Object.assign(ghost.style, { width: `${rect.width}px`, left: `${rect.left}px`, top: `${rect.top}px` });
+  document.body.appendChild(ghost);
+  state.ghost = ghost;
+  item.classList.add('drag-source');
+  document.body.classList.add('piece-drag-active');
+  document.body.style.userSelect = 'none';
+  try { item.setPointerCapture(state.pointerId); } catch {}
+  const scrollLoop = () => {
+    if (pieceDrag !== state || !state.active) return;
+    const edge = 48;
+    if (state.lastY < edge) window.scrollBy(0, -7);
+    else if (state.lastY > window.innerHeight - edge) window.scrollBy(0, 7);
+    state.raf = requestAnimationFrame(scrollLoop);
+  };
+  state.raf = requestAnimationFrame(scrollLoop);
+}
+
+function movePieceDrag(state, clientY) {
+  if (!state.item.isConnected) { cancelPieceDrag(state); return; }
+  state.lastY = clientY;
+  state.ghost.style.top = `${clientY - state.offsetY}px`;
+  const { container, item, itemSelector } = state;
+  const siblings = [...container.querySelectorAll(itemSelector)].filter((el) => el !== item);
+  let before = null;
+  for (const sib of siblings) {
+    const r = sib.getBoundingClientRect();
+    if (clientY < r.top + r.height / 2) { before = sib; break; }
+  }
+  if ((before && item.nextSibling === before) || (!before && !item.nextSibling)) return;
+  // FLIP: siblings glide to their new spots instead of snapping.
+  const rects = new Map(siblings.map((el) => [el, el.getBoundingClientRect()]));
+  if (before) container.insertBefore(item, before); else container.appendChild(item);
+  for (const el of siblings) {
+    const dy = rects.get(el).top - el.getBoundingClientRect().top;
+    if (Math.abs(dy) < 1) continue;
+    el.style.transition = 'none';
+    el.style.transform = `translateY(${dy}px)`;
+    requestAnimationFrame(() => {
+      el.style.transition = 'transform 150ms ease';
+      el.style.transform = '';
+    });
+  }
+}
+
+function cleanupPieceDrag(state) {
+  clearTimeout(state.timer);
+  cancelAnimationFrame(state.raf);
+  window.removeEventListener('pointermove', state.onMove);
+  window.removeEventListener('pointerup', state.onUp);
+  window.removeEventListener('pointercancel', state.onUp);
+  window.removeEventListener('keydown', state.onKey);
+  state.item.removeEventListener('touchmove', state.onTouchMove);
+  state.ghost?.remove();
+  state.item.classList.remove('drag-source');
+  document.body.classList.remove('piece-drag-active');
+  document.body.style.userSelect = '';
+  if (pieceDrag === state) pieceDrag = null;
+}
+
+function cancelPieceDrag(state) {
+  const wasActive = state.active;
+  cleanupPieceDrag(state);
+  if (wasActive) renderPieces(); // restore the pre-drag DOM order
+}
+
+function finishPieceDrag(state) {
+  const { container, itemSelector, id, programId } = state;
+  const order = [...container.querySelectorAll(itemSelector)].map((el) => el.dataset.pieceId);
+  cleanupPieceDrag(state);
+  mutate(() => {
+    const p = doc.programs.find((x) => x.id === programId);
+    if (!p) return;
+    const from = p.pieces.findIndex((pc) => pc.id === id);
+    if (from < 0) return;
+    const [moved] = p.pieces.splice(from, 1);
+    // Splice back between the visible neighbours, so reordering
+    // under a tag/search/zero filter lands in the right place in
+    // the full list.
+    const idx = order.indexOf(id);
+    const prevId = order[idx - 1];
+    const nextId = order[idx + 1];
+    let insertAt = p.pieces.length;
+    if (prevId) insertAt = p.pieces.findIndex((pc) => pc.id === prevId) + 1;
+    else if (nextId) insertAt = p.pieces.findIndex((pc) => pc.id === nextId);
+    p.pieces.splice(insertAt, 0, moved);
+    p.pieces.forEach((pc, i) => { pc.rank = i; });
+  });
+}
+
+setupPieceDrag($('#pieces-body'), 'tr[data-piece-id]');
+setupPieceDrag($('#pieces-cards'), '.piece-card[data-piece-id]');
+
 function renderPieces() {
   const p = prog();
   if (!p) { $('#pieces-body').innerHTML = ''; $('#pieces-cards').innerHTML = ''; return; }
@@ -875,7 +1036,7 @@ document.addEventListener('click', async (e) => {
       filterTags = []; mutate(() => { doc.programs.push(copy); doc.current_program_id = copy.id; }); break; }
     case 'delete-program': if (doc.programs.length > 1 && confirm(t('deleteProgramConfirm', { name: p.name, n: p.pieces.length }))) {
       filterTags = []; mutate(() => { doc.programs = doc.programs.filter((x) => x.id !== p.id); doc.current_program_id = doc.programs[0].id; }); } break;
-    case 'add-piece': mutate(() => { const np = blankPiece({ title: t('newPieceTitle'), rank: p.pieces.length }); p.pieces.push(np); }); break;
+    case 'add-piece': mutate(() => { const np = blankPiece({ title: t('newPieceTitle'), rank: p.pieces.length, perc: 100 }); p.pieces.push(np); }); break;
     case 'delete-piece': if (confirm(t('deletePieceConfirm'))) mutate(() => {
       p.pieces = p.pieces.filter((x) => x.id !== id);
       for (const k of ['exclusion_groups', 'inclusion_groups']) p[k] = p[k].map((g) => g.filter((x) => x !== id)).filter((g) => g.length >= 2);

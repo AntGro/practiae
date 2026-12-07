@@ -956,6 +956,8 @@ try {
   await page.click('[data-action="add-piece"]');
   const rowsAfter = await page.locator('#pieces-body tr').count();
   check('add piece grows table to 99 rows', rowsAfter === 99, `got ${rowsAfter}`);
+  check('new piece starts at 100% frequency',
+    (await page.locator('#pieces-body tr[data-piece-id]').last().locator('input[data-piece-slider]').inputValue()) === '100');
   // Wait for the debounced save to flush, then confirm the new piece
   // persisted — the mobile page below reads the same localStorage.
   await page.waitForTimeout(2500);
@@ -963,6 +965,33 @@ try {
   await page.waitForSelector('#pieces-body tr');
   check('added piece persists across reload',
     (await page.locator('#pieces-body tr').count()) === 99);
+
+  // Drag reorder: press-and-hold the first row and drag it under
+  // the second — the two swap, in the DOM and in storage.
+  const firstTwoIds = async () => page.locator('#pieces-body tr[data-piece-id]').evaluateAll(
+    (els) => els.slice(0, 2).map((el) => el.dataset.pieceId));
+  const idsBeforeDrag = await firstTwoIds();
+  // Centre the first row in the viewport so the drag's edge
+  // auto-scroll stays out of this test.
+  await page.locator('#pieces-body tr[data-piece-id]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const dragRowBox = await page.locator('#pieces-body tr[data-piece-id]').first().boundingBox();
+  const dragRow2Box = await page.locator('#pieces-body tr[data-piece-id]').nth(1).boundingBox();
+  await page.mouse.move(dragRowBox.x + 40, dragRowBox.y + dragRowBox.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(300); // past the 150 ms hold
+  check('press-and-hold lifts the row (grabbing cursor)',
+    await page.evaluate(() => document.body.classList.contains('piece-drag-active')));
+  await page.mouse.move(dragRowBox.x + 40, dragRow2Box.y + dragRow2Box.height + 6, { steps: 12 });
+  await page.mouse.up();
+  const idsAfterDrag = await firstTwoIds();
+  check('drag reorder swaps the first two pieces',
+    idsAfterDrag[0] === idsBeforeDrag[1] && idsAfterDrag[1] === idsBeforeDrag[0],
+    `${idsBeforeDrag} -> ${idsAfterDrag}`);
+  await page.waitForTimeout(2500);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('#pieces-body tr');
+  check('drag reorder persists across reload',
+    (await firstTwoIds()).join() === idsAfterDrag.join());
 
   // Regression checks from the fuzz campaign (seed 1, Nov 18):
   // 1. A tag filter must not survive a program switch — its checkboxes

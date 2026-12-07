@@ -6,7 +6,7 @@
 // commit — so the cache moves with every release and a stale shell is
 // never served. tests/tests.js pins VERSION, js/version.js and this
 // file together, and checks that every shell file is precached.
-const CACHE_VERSION = 'practiae-1.0.1';
+const CACHE_VERSION = 'practiae-1.1.0';
 
 const PRECACHE_URLS = [
   './',
