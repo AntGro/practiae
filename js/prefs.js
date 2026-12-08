@@ -195,7 +195,7 @@ export const STRINGS = {
   deleteFailed: { en: 'Could not delete your data: {detail}', fr: 'Impossible de supprimer vos données : {detail}', es: 'No se pudieron eliminar tus datos: {detail}' },
   settingsGearAria: { en: 'Settings', fr: 'Réglages', es: 'Ajustes' },
   toggleProgramsAria: { en: 'Toggle the programs panel', fr: 'Afficher ou masquer le panneau des programmes', es: 'Mostrar u ocultar el panel de programas' },
-  backToWelcome: { en: 'Back to the welcome page', fr: 'Retour à la page d’accueil', es: 'Volver a la página de bienvenida' },
+  appHome: { en: 'Practiae app', fr: 'Application Practiae', es: 'Aplicación Practiae' },
   freqDays0: { en: '0 days', fr: '0 jour', es: '0 días' },
   freqDays1: { en: '1 day', fr: '1 jour', es: '1 día' },
   freqDaysN: { en: '{n} days', fr: '{n} jours', es: '{n} días' },

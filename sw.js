@@ -6,7 +6,7 @@
 // commit — so the cache moves with every release and a stale shell is
 // never served. tests/tests.js pins VERSION, js/version.js and this
 // file together, and checks that every shell file is precached.
-const CACHE_VERSION = 'practiae-1.1.0';
+const CACHE_VERSION = 'practiae-1.1.1';
 
 const PRECACHE_URLS = [
   './',
@@ -59,6 +59,17 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// A response that arrived via a redirect (Cloudflare Pages answers
+// /index.html with a 308 to /, /app.html with a 308 to /app) carries
+// the `redirected` flag, and Chrome refuses it as the answer to a
+// navigation request — the page fails with ERR_FAILED. Rebuild the
+// response without the flag before handing it to a navigation; the
+// body, status and headers are unchanged.
+function forNavigation(res) {
+  if (!res || !res.redirected) return res;
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
 // Same-origin GETs only: cache-first (the shell is versioned), falling
 // back to the network and caching the fresh copy. Google endpoints
 // (Drive API, OAuth) are cross-origin and are never intercepted — the
@@ -66,14 +77,18 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  const navigate = event.request.mode === 'navigate';
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((hit) => hit || fetch(event.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, copy));
-      return res;
-    }).catch(() => {
-      if (event.request.mode === 'navigate') return caches.match('app.html', { ignoreSearch: true });
-      throw new Error('offline and not cached: ' + url.pathname);
-    }))
+    caches.match(event.request, { ignoreSearch: true })
+      .then((hit) => hit || fetch(event.request).then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, copy));
+        return res;
+      }))
+      .then((res) => (navigate ? forNavigation(res) : res))
+      .catch(async () => {
+        if (navigate) return forNavigation(await caches.match('app.html', { ignoreSearch: true }));
+        throw new Error('offline and not cached: ' + url.pathname);
+      })
   );
 });
