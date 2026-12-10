@@ -369,6 +369,9 @@ try {
     /^v\d+\.\d+\.\d+$/.test((await tagPage.locator('#footer-version').textContent()).trim()) &&
     (await tagPage.locator('#footer-schema').textContent()).includes('2.1.0') &&
     (await tagPage.locator('.brand-logo').getAttribute('href')) === 'app');
+  check('tags: filter panel collapsed by default', await tagPage.locator('#filter-tags').isHidden());
+  await tagPage.click('[data-action="toggle-filter-tags"]');
+  check('tags: toggle expands the filter panel', await tagPage.locator('#filter-tags').isVisible());
   await tagPage.click('[data-action="edit-tag"][data-tag="Gammes"]');
   await tagPage.fill('.tag-rename-input', 'Gammes X');
   await tagPage.press('.tag-rename-input', 'Enter');
@@ -998,8 +1001,11 @@ try {
   // 1. A tag filter must not survive a program switch — its checkboxes
   //    are built from the current program's tags only, so a stale filter
   //    left the new program empty with no way to clear it.
+  await page.click('[data-action="toggle-filter-tags"]');
   await page.locator('[data-filter-tag="Chap. III."]').check();
   check('tag filter narrows the list', (await page.locator('#pieces-body tr[data-piece-id]').count()) === 29);
+  check('toggle shows the active filter count',
+    (await page.locator('#filter-tags-count').textContent())?.includes('1'));
   await page.click('[data-action="add-program"]');
   await page.waitForTimeout(200);
   check('tag filter is cleared on program switch',

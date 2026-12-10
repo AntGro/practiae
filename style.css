@@ -179,6 +179,9 @@ textarea { width: 100%; }
 .duration-edit { display: inline-flex; align-items: center; gap: 4px; }
 .duration-edit .inline-edit { width: 3.5em; }
 .filter-tags { display: flex; gap: .5rem; flex-wrap: wrap; }
+#filter-tags[hidden] { display: none; }
+[data-action="toggle-filter-tags"] svg { transition: transform .15s ease; }
+[data-action="toggle-filter-tags"][aria-expanded="true"] svg { transform: rotate(90deg); }
 .filter-tag { display: inline-flex; align-items: center; gap: .35rem; font-size: .85rem;
   padding: .3rem .55rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
 .filter-tag label { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }

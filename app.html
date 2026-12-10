@@ -95,7 +95,8 @@
       <input type="search" id="search-pieces" placeholder="Search pieces…" data-i18n-placeholder="searchPlaceholder" aria-label="Search pieces">
       <label id="hide-zero-wrap"><input type="checkbox" id="hide-zero"> <span data-i18n="hideZero">Hide 0%</span></label>
       <span id="pieces-count" class="muted small"></span>
-      <span id="filter-tags" class="filter-tags"></span>
+      <button class="btn small" data-action="toggle-filter-tags" aria-expanded="false"><span data-icon="chevron-right" data-size="14"></span><span data-i18n="tagsToggle">Tags</span><span id="filter-tags-count"></span></button>
+      <span id="filter-tags" class="filter-tags" hidden></span>
       <button class="btn small" data-action="add-piece" data-i18n="addPiece">Add piece</button>
       <label id="balance-by-wrap"><span data-i18n="balanceBy">Balance by</span> <select id="balance-by"><option value="pieces" data-i18n="balancePieces">Pieces</option><option value="duration" data-i18n="balanceDuration">Duration</option></select></label>
       <button class="btn primary" data-action="generate" data-i18n="generateRoutine">Generate routine</button>
