@@ -13,4 +13,4 @@
 # CACHE_VERSION is 'practiae-<latest>'. Bump latest on every commit
 # that changes a precached file. tests/tests.js pins all three
 # together.
-latest=1.1.3
+latest=1.1.4

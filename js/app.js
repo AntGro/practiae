@@ -105,8 +105,11 @@ function persist() {
 // refuses through this guard before touching the document, so
 // nothing diverges from the last synced state. The adapter's
 // save/flush refuse as a second line.
+function readOnlyMessage() {
+  return t(adapter?.readOnlyReason === 'auth' ? 'sessionExpiredReadOnly' : 'offlineReadOnly');
+}
 function editRefused() {
-  if (adapter?.readOnly) { setStatus('error', t('offlineReadOnly')); return true; }
+  if (adapter?.readOnly) { setStatus('error', readOnlyMessage()); return true; }
   return false;
 }
 function mutate(fn) {
@@ -988,7 +991,7 @@ async function switchMode(next) {
   }
   syncModeLabel();
   render();
-  if (adapter?.readOnly) { showDriveError(t('offlineReadOnly')); setStatus('error', t('offlineReadOnly')); }
+  if (adapter?.readOnly) { showDriveError(readOnlyMessage()); setStatus('error', readOnlyMessage()); }
 }
 
 function syncModeLabel() {
@@ -1142,7 +1145,23 @@ document.addEventListener('click', async (e) => {
       mutate(() => { p[groupDraft.kind].push([...groupDraft.selected]); groupDraft = { kind: null, selected: new Set() }; }); break;
     case 'delete-group': mutate(() => { p[el.dataset.kind].splice(+el.dataset.index, 1); }); break;
     case 'sign-out-drive': clearDriveToken(); clearDriveMirror(); if (mode === 'drive') await switchMode('local'); setStatus('saved', t('statusSignedOut')); break;
-    case 'retry-drive': { hideDriveError(); const err = await switchMode('drive');
+    case 'retry-drive': {
+      // From the read-only mirror, a plain switchMode would load
+      // the mirror again (load() prefers it over navigating away)
+      // and Retry would loop forever — reconnect() forces the
+      // interactive sign-in instead. In the usual case the redirect
+      // navigates away and nothing below runs; the returning page
+      // boots live on the fragment token.
+      if (adapter?.kind === 'drive' && adapter.readOnly && adapter.reconnect) {
+        try {
+          const remote = await adapter.reconnect();
+          if (remote) { doc = normaliseDoc(remote); render(); }
+          hideDriveError();
+          setStatus('saved', t('statusLoadedFromDrive'));
+        } catch (e) { setStatus('error', String(e.message || e)); }
+        break;
+      }
+      hideDriveError(); const err = await switchMode('drive');
       // switchMode returns the raw failure message (the save status adds
       // a "Save failed: " prefix, which does not belong in the banner).
       if (mode !== 'drive' && err) showDriveError(err); break; }
@@ -1375,7 +1394,7 @@ async function boot() {
   applyFilterTagsCollapsed();
   setStatus('saved', DEMO ? t('statusDemo') : mode === 'drive' ? t('statusLoadedFromDrive') : t('statusSavedLocally'));
   render();
-  if (adapter?.readOnly) { showDriveError(t('offlineReadOnly')); setStatus('error', t('offlineReadOnly')); }
+  if (adapter?.readOnly) { showDriveError(readOnlyMessage()); setStatus('error', readOnlyMessage()); }
 }
 // Exit policy (as in DeLaClaw): a change made just before the tab is
 // hidden or closed must not die inside the Drive save debounce —
