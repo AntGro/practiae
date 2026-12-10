@@ -431,6 +431,54 @@ try {
     (await renewPage.locator('#footer-backend a.footer-drive-link svg').count()) === 1);
   await renewPage.close();
 
+  // Session expiry with a mirror on the device: silent renewal
+  // fails (GIS errors), so the boot falls back to the mirror
+  // read-only — and the banner must say the SESSION EXPIRED, not
+  // "offline". Retry must force the interactive redirect sign-in
+  // (reconnect) rather than loading the mirror again and looping.
+  const expFake = makeFakeDrive();
+  const expPage = await browser.newPage();
+  await expFake.install(expPage);
+  await expPage.addInitScript(() => {
+    try {
+      localStorage.setItem('practiae_drive_email', 'fake@example.com');
+      localStorage.setItem('practiae:mode', 'drive');
+    } catch {}
+    window.google = { accounts: { oauth2: { initTokenClient: (cfg) => ({
+      requestAccessToken: () => {
+        if (localStorage.getItem('practiae-test-gis') === 'error') { cfg.callback({ error: 'access_denied' }); return; }
+        cfg.callback({ access_token: 'gis-token', expires_in: 3600, scope: 'https://www.googleapis.com/auth/drive.file' });
+      },
+    }) } } };
+  });
+  await expPage.goto(`${ROOT}app.html`, { waitUntil: 'networkidle' });
+  await expPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  // A first edit + save is what writes the mirror (a live load that
+  // finds no data yet clears it instead).
+  await expPage.click('[data-action="add-piece"]');
+  await expPage.waitForTimeout(3000);
+  check('drive: expiring session starts live via silent renewal',
+    ((await expPage.locator('#mode-badge').textContent()) || '').includes('Google Drive') &&
+    (await expPage.evaluate(() => !!localStorage.getItem('practiae:drive-mirror'))));
+  await expPage.evaluate(() => {
+    localStorage.setItem('practiae-test-gis', 'error');
+    sessionStorage.clear();
+  });
+  await expPage.reload({ waitUntil: 'networkidle' });
+  await expPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await expPage.waitForFunction(() => !document.querySelector('#drive-error')?.hidden, { timeout: 10000 }).catch(() => {});
+  check('drive: expired session falls back read-only, banner says session expired',
+    (await expPage.locator('#drive-error-detail').textContent() || '').includes('session expired'));
+  await expPage.click('[data-action="retry-drive"]');
+  await expPage.waitForFunction(
+    () => (document.querySelector('#mode-badge')?.textContent || '').includes('Google Drive')
+      && document.querySelector('#drive-error')?.hidden,
+    { timeout: 20000 }).catch(() => {});
+  check('drive: Retry reconnects through the redirect sign-in',
+    ((await expPage.locator('#mode-badge').textContent()) || '').includes('Google Drive') &&
+    (await expPage.locator('#drive-error').evaluate((el) => el.hidden)));
+  await expPage.close();
+
   // Sign-out during an in-flight renewal: connect normally, then
   // a one-shot 401 from the fake Drive clears the token (the
   // adapter's 401 path); the next save needs a fresh renewal,

@@ -280,11 +280,16 @@ let lastRenewalFailure = 0;
 // every poll.
 const RENEWAL_WAIT_MS = 20000;
 export function waitUntilTabUsable(timeoutMs = RENEWAL_WAIT_MS) {
-  if (typeof document === 'undefined' || (!document.hidden && document.hasFocus())) return Promise.resolve(true);
+  // Visibility is the gate, NOT window focus: WebKit reports
+  // hasFocus() as false for a frontmost standalone PWA (and may
+  // never fire the window focus event), which would make every
+  // renewal burn the full wait and fail on iOS before GIS even
+  // runs. Focus events still wake the wait early when they arrive.
+  if (typeof document === 'undefined' || !document.hidden) return Promise.resolve(true);
   return new Promise((resolve) => {
     const timer = setTimeout(() => { cleanup(); resolve(false); }, timeoutMs);
     const check = () => {
-      if (!document.hidden && document.hasFocus()) { cleanup(); resolve(true); }
+      if (!document.hidden) { cleanup(); resolve(true); }
     };
     const cleanup = () => {
       clearTimeout(timer);
@@ -390,6 +395,13 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
   const partBodies = new Map();  // part key -> body, as last read or written
   const folderIds = new Map();   // program id -> Drive folder id
   let readOnly = false;
+  // Why the mirror fallback engaged: 'auth' (no token could be
+  // obtained — the session expired and silent renewal failed) vs
+  // 'offline' (a token existed but the live load failed). The app
+  // words the read-only state accordingly; Retry's behaviour also
+  // differs (reconnect() forces the interactive sign-in).
+  let readOnlyReason = null;
+  const readOnlyText = () => t(readOnlyReason === 'auth' ? 'sessionExpiredReadOnly' : 'offlineReadOnly');
   let saveTimer = null;
   let pollTimer = null;
   let pendingDoc = null;
@@ -729,22 +741,36 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
       if (token) {
         try { return await loadFrom(token); } catch (e) {
           const mirror = readDriveMirror();
-          if (mirror) { readOnly = true; startPolling(); return mirror.doc; }
+          if (mirror) { readOnly = true; readOnlyReason = 'offline'; startPolling(); return mirror.doc; }
           throw e;
         }
       }
       const mirror = readDriveMirror();
-      if (mirror) { readOnly = true; startPolling(); return mirror.doc; }
+      if (mirror) { readOnly = true; readOnlyReason = 'auth'; startPolling(); return mirror.doc; }
       return loadFrom(await getDriveToken(clientId, true));
     },
     get readOnly() { return readOnly; },
+    get readOnlyReason() { return readOnly ? readOnlyReason : null; },
+    // Force the interactive sign-in (the full-page redirect) and
+    // load live, bypassing the mirror. This is the only way out of
+    // the 'auth' read-only state: load() prefers the mirror over
+    // navigating away, so a plain retry would land straight back
+    // on it. In the usual case the redirect navigates the page away
+    // and this promise never settles — the returning page boots
+    // live on the fragment token.
+    async reconnect() {
+      const token = await getDriveToken(clientId, true);
+      const doc = await loadFrom(token);
+      readOnlyReason = null;
+      return doc;
+    },
 
     async save(doc) {
-      if (readOnly) { onStatus?.({ state: 'error', detail: t('offlineReadOnly') }); return; }
+      if (readOnly) { onStatus?.({ state: 'error', detail: readOnlyText() }); return; }
       scheduleSave(doc);
     },
     async flush(doc, interactive = true) {
-      if (readOnly) throw new Error(t('offlineReadOnly'));
+      if (readOnly) throw new Error(readOnlyText());
       clearTimeout(saveTimer);
       pendingDoc = null;
       const token = await getDriveToken(clientId, interactive);
