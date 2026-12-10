@@ -231,11 +231,25 @@ function colorOf(tag) {
 let editingTag = null; // tag being renamed in the filter panel
 let tagEditFocusPending = false;
 
+// The tag panel is collapsible and collapsed by default (27 tags
+// crowd the filters row); the choice is a per-device preference.
+// The toggle button carries the active-filter count so a collapsed
+// panel never hides the fact that a filter is on.
+let filterTagsCollapsed = true;
+try { filterTagsCollapsed = localStorage.getItem('practiae:filter-tags-collapsed') !== '0'; } catch {}
+function applyFilterTagsCollapsed() {
+  const panel = $('#filter-tags');
+  if (panel) panel.hidden = filterTagsCollapsed;
+  $$('[data-action="toggle-filter-tags"]').forEach((b) => b.setAttribute('aria-expanded', String(!filterTagsCollapsed)));
+}
+
 // The filter panel doubles as the program's tag manager: each tag
 // filters (checkbox), takes a colour (swatch) and renames in place
 // (pencil). Renaming follows the inline-edit rule — Enter or the
 // check confirms, Esc or clicking away cancels.
 function renderFilterTags(p) {
+  const fc = $('#filter-tags-count');
+  if (fc) fc.textContent = filterTags.length ? ` (${filterTags.length})` : '';
   const allTags = [...new Set(p.pieces.flatMap((x) => x.tags || []))].sort();
   if (editingTag && !allTags.includes(editingTag)) editingTag = null;
   $('#filter-tags').innerHTML = allTags.map((tag) => {
@@ -1044,6 +1058,11 @@ document.addEventListener('click', async (e) => {
       filterTags = []; mutate(() => { doc.programs.push(copy); doc.current_program_id = copy.id; }); break; }
     case 'delete-program': if (doc.programs.length > 1 && confirm(t('deleteProgramConfirm', { name: p.name, n: p.pieces.length }))) {
       filterTags = []; mutate(() => { doc.programs = doc.programs.filter((x) => x.id !== p.id); doc.current_program_id = doc.programs[0].id; }); } break;
+    case 'toggle-filter-tags':
+      filterTagsCollapsed = !filterTagsCollapsed;
+      try { localStorage.setItem('practiae:filter-tags-collapsed', filterTagsCollapsed ? '1' : '0'); } catch {}
+      applyFilterTagsCollapsed();
+      break;
     case 'add-piece': mutate(() => { const np = blankPiece({ title: t('newPieceTitle'), rank: p.pieces.length, perc: 100 }); p.pieces.push(np); }); break;
     case 'delete-piece': if (confirm(t('deletePieceConfirm'))) mutate(() => {
       p.pieces = p.pieces.filter((x) => x.id !== id);
@@ -1353,6 +1372,7 @@ async function boot() {
   if (heroLocalSwitch) await switchMode('local');
   syncModeLabel();
   setRoutineView(routineView);
+  applyFilterTagsCollapsed();
   setStatus('saved', DEMO ? t('statusDemo') : mode === 'drive' ? t('statusLoadedFromDrive') : t('statusSavedLocally'));
   render();
   if (adapter?.readOnly) { showDriveError(t('offlineReadOnly')); setStatus('error', t('offlineReadOnly')); }

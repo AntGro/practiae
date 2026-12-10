@@ -207,6 +207,7 @@ export const STRINGS = {
   no: { en: 'no', fr: 'non', es: 'no' },
   searchPlaceholder: { en: 'Search pieces…', fr: 'Rechercher des pièces…', es: 'Buscar piezas…' },
   hideZero: { en: 'Hide 0%', fr: 'Masquer les 0 %', es: 'Ocultar 0 %' },
+  tagsToggle: { en: 'Tags', fr: 'Étiquettes', es: 'Etiquetas' },
   addPiece: { en: 'Add piece', fr: 'Ajouter une pièce', es: 'Añadir pieza' },
   balanceBy: { en: 'Balance by', fr: 'Équilibrer par', es: 'Equilibrar por' },
   copyRoutine: { en: 'Copy routine', fr: 'Copier la routine', es: 'Copiar rutina' },
