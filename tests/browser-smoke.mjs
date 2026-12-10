@@ -1141,6 +1141,31 @@ try {
   check('mobile: day view lists one day of pieces', day1 > 0, `got ${day1}`);
   check('mobile: routine table hidden, day view shown',
     !(await mob.locator('.routine-table').isVisible()) && (await mob.locator('.routine-mobile').isVisible()));
+  // Regression: with a late day selected, a fresh page load followed
+  // by switching to the Routine view must show the strip scrolled to
+  // the current day — not parked on days 1, 2, 3. (The render at load
+  // happens while the day view is hidden, so the reveal has to run
+  // on the view switch itself.)
+  for (let i = 0; i < 10; i++) {
+    await mob.locator('.day-nav > button').last().click();
+    await mob.waitForTimeout(60);
+  }
+  check('mobile: next-day arrow reaches day 11',
+    (await mob.evaluate(() => [...document.querySelectorAll('.day-chip')].findIndex((c) => c.classList.contains('active')))) === 10);
+  await mob.waitForTimeout(2500); // let the selected day save
+  await mob.reload({ waitUntil: 'networkidle' });
+  await mob.waitForSelector('.piece-card', { timeout: 10000 });
+  await mob.locator('[data-action="switch-view"][data-view="routine"]').click();
+  await mob.waitForTimeout(200);
+  check('mobile: after reload, Routine view opens on the current day chip',
+    await mob.evaluate(() => {
+      const strip = document.querySelector('#routine-mobile .day-chips');
+      const chip = strip?.querySelector('.day-chip.active');
+      if (!strip || !chip) return false;
+      const sr = strip.getBoundingClientRect();
+      const cr = chip.getBoundingClientRect();
+      return cr.left >= sr.left - 1 && cr.right <= sr.right + 1;
+    }));
   await mob.locator('.day-chip[data-day="1"]').click();
   await mob.waitForTimeout(200);
   check('mobile: switching to day 2 keeps a non-empty list',

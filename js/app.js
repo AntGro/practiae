@@ -529,6 +529,7 @@ function setMobileView(view) {
   mobileView = view;
   document.body.classList.toggle('mobile-view-routine', view === 'routine');
   $$('.view-toggle-btn').forEach((b) => { if (b.dataset.action === 'switch-view') b.setAttribute('aria-selected', String(b.dataset.view === view)); });
+  if (view === 'routine') revealActiveDayChip();
 }
 
 // Desktop routine view: the full table, or the same day-by-day view the
@@ -542,6 +543,25 @@ function setRoutineView(view) {
   document.body.classList.toggle('routine-view-day', routineView === 'day');
   $$('.routine-view-btn').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === routineView)));
   try { localStorage.setItem('practiae:routine-view', routineView); } catch {}
+  if (routineView === 'day') revealActiveDayChip();
+}
+
+// The chip strip scrolls horizontally when the cycle has more days
+// than fit (16 days overflow even a laptop width): keep the selected
+// day's chip in view, scrolling the strip the minimum needed. Called
+// after every routine render AND on every view switch — a render
+// that happens while the day view is hidden (page load in the phone
+// Pieces view, desktop table view) measures all-zero rects and can
+// do nothing, so the switch itself must re-run it once the view is
+// actually on screen.
+function revealActiveDayChip() {
+  const strip = document.querySelector('#routine-mobile .day-chips');
+  const activeChip = strip?.querySelector('.day-chip.active');
+  if (!strip || !activeChip) return;
+  const sr = strip.getBoundingClientRect();
+  const cr = activeChip.getBoundingClientRect();
+  if (cr.left < sr.left) strip.scrollLeft -= sr.left - cr.left + 4;
+  else if (cr.right > sr.right) strip.scrollLeft += cr.right - sr.right + 4;
 }
 
 // Programs panel: anchored (sticky) on desktop and collapsible to a
@@ -634,19 +654,7 @@ function renderRoutine() {
     }).join('')}</ol>
     ${doneCount > 0 ? `<button class="btn small" data-action="routine-clear-done" data-day="${day}">${esc(t('untickAll'))}</button>` : ''}
     <p class="muted small">${esc(t('tapToMarkDone'))}</p>`;
-  // The chip strip scrolls horizontally when the cycle has more days
-  // than fit (16 days overflow even a laptop width): keep the selected
-  // day's chip in view, scrolling the strip the minimum needed. When
-  // the day view is hidden (desktop table view), the rects are all 0
-  // and this is a no-op.
-  const strip = mob.querySelector('.day-chips');
-  const activeChip = strip?.querySelector('.day-chip.active');
-  if (strip && activeChip) {
-    const sr = strip.getBoundingClientRect();
-    const cr = activeChip.getBoundingClientRect();
-    if (cr.left < sr.left) strip.scrollLeft -= sr.left - cr.left + 4;
-    else if (cr.right > sr.right) strip.scrollLeft += cr.right - sr.right + 4;
-  }
+  revealActiveDayChip();
   const maxRows = r.data.length;
   // data-piece on each non-empty cell powers the hover/click highlighting
   // below (same attribute the Flask app used).
