@@ -132,6 +132,20 @@ const safeFilename = (name) => (name.replace(/\s+/g, '_') + '.json')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
 const progOf = (snap) => snap.doc.programs.find((p) => p.id === snap.currentId) || snap.doc.programs[0];
 const pieceOf = (snap, id) => progOf(snap).pieces.find((p) => p.id === id);
+// Fixed days are the schedule: no action may leave perc describing a
+// different number of occurrences.
+function fixedDayFrequencyError(snap) {
+  for (const p of snap.doc?.programs || []) {
+    for (const pc of p.pieces || []) {
+      if (!pc.custom_days?.length) continue;
+      const expected = (pc.custom_days.length / p.num_days) * 100;
+      if (Math.abs(pc.perc - expected) > 1e-9) {
+        return `fixed days [${pc.custom_days.join(', ')}] of ${p.num_days} have perc ${pc.perc}, expected ${expected}`;
+      }
+    }
+  }
+  return null;
+}
 // Rows the pieces table should show, given the combined filters
 // (search + hide-zero + tag filters all apply at once).
 function visibleCount(pieces, { search, hideZero, filterTags }) {
@@ -440,6 +454,9 @@ const ACTIONS = [
       const tag = pick(snap.tags);
       const was = snap.filterTags.includes(tag);
       const next = was ? snap.filterTags.filter((t) => t !== tag) : [...snap.filterTags, tag];
+      if (await page.locator('#filter-tags').isHidden()) {
+        await page.locator('[data-action="toggle-filter-tags"]').click();
+      }
       await page.locator(`[data-filter-tag="${tag}"]`).setChecked(!was);
       const expected = visibleCount(progOf(snap).pieces, { search: snap.search, hideZero: snap.hideZero, filterTags: next });
       return { predict: `tag filter ${was ? 'removes' : 'adds'} "${tag}" -> ${expected} visible rows`,
@@ -749,6 +766,7 @@ async function main() {
     log(step, `${action.id} — predicted: ${outcome.predict}`);
     let err = null;
     try { err = await outcome.verify(before, after); } catch (e) { err = `verify threw: ${e.message}`; }
+    err ||= fixedDayFrequencyError(after);
     if (err) { fail(step, `${action.id}: ${err}`); await cleanup(page); }
     else console.log('  ✓ ok');
     ran++;

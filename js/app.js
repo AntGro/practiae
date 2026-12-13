@@ -7,7 +7,7 @@
 import { esc, uid, guard, download, clamp, formatDuration, freqDays, snapPerc, freqLabel, durationFromMinSec } from './utils.js';
 import { resolveClientId, saveClientId, SCHEMA_VERSION } from './config.js';
 import { blankPiece, blankProgram, normaliseDoc, seedFromDefault, currentProgram,
-  renumber, groupsAsRanks, generationPieces, piecesPerDay, convertMode } from './store.js';
+  renumber, groupsAsRanks, generationPieces, piecesPerDay, convertMode, setCustomDays } from './store.js';
 import { buildSession, todayStr, dueLabel, lastPlayedById, playedIdsOn, formatDayLabel } from './session.js';
 import { pieceLabel, tagColor, mixHex, parseDayPattern } from './generate.js';
 import { generateOptimizedRoutine } from './optimize.js';
@@ -164,8 +164,14 @@ function gapCell(x, lastById) {
     <span class="gap-val">${every} · ${esc(due)}</span></span>`;
 }
 
+function daysButtonLabel(x) {
+  return x.custom_days?.length
+    ? t('daysFixed', { list: x.custom_days.map((d) => d + 1).join(', ') })
+    : t('daysAny');
+}
+
 function pieceRow(x, prog, lastById) {
-  const daysLabel = x.custom_days?.length ? t('daysFixed', { list: x.custom_days.map((d) => d + 1).join(', ') }) : t('daysAny');
+  const daysLabel = daysButtonLabel(x);
   const tags = (x.tags || []).map((t) => `<span class="tag" style="--tag-color:${esc(colorOf(t))}">${esc(t)}</span>`).join(' ');
   const freqCell = prog.mode === 'gap' ? gapCell(x, lastById)
     : `<span class="perc-wrap"><input type="range" min="0" max="100" step="1" value="${x.perc}" data-piece-slider="${esc(x.id)}" aria-label="${esc(t('freqAria'))}">
@@ -192,7 +198,7 @@ function pieceRow(x, prog, lastById) {
 // and these cards are shown instead: big title, full-width slider,
 // tap-to-edit (no double-click on touch), actions in one thumb row.
 function pieceCard(x, prog, lastById) {
-  const daysLabel = x.custom_days?.length ? t('daysFixed', { list: x.custom_days.map((d) => d + 1).join(', ') }) : t('daysAny');
+  const daysLabel = daysButtonLabel(x);
   const tags = (x.tags || []).map((t) => `<span class="tag" style="--tag-color:${esc(colorOf(t))}">${esc(t)}</span>`).join(' ');
   const freqBlock = prog.mode === 'gap'
     ? `<div class="card-freq">${gapCell(x, lastById)}</div>`
@@ -522,9 +528,10 @@ function syncModeUI(p) {
   });
 }
 
-// Update the visible frequency sliders in place (step, value, label) after
-// the day count changed — that path does not re-render (see the num-days
-// handler), so the sliders would otherwise keep the old grid.
+// Update the visible frequency controls in place (slider step, value and
+// label, plus fixed-day buttons) after the day count changed — that path
+// does not re-render (see the num-days handler), so they would otherwise
+// keep the old grid and day list.
 function syncFreqSliders() {
   const p = prog(); if (!p) return;
   $$('[data-piece-slider]').forEach((s) => {
@@ -537,6 +544,11 @@ function syncFreqSliders() {
       ? `${freqDays(piece.perc, p.num_days)} / ${p.num_days}`
       : freqLabel(piece.perc, p.num_days);
   });
+  $$('[data-action="edit-days"]').forEach((b) => {
+    const piece = p.pieces.find((x) => x.id === b.dataset.id);
+    if (piece) b.textContent = daysButtonLabel(piece);
+  });
+  $('#pieces-per-day').textContent = t('perDayApprox', { x: piecesPerDay(p).toFixed(2) });
 }
 
 // Phone view toggle (Pieces edit vs Routine day view). CSS does the
@@ -1197,7 +1209,15 @@ document.addEventListener('input', (e) => {
     if (editRefused()) { slider.value = String(piece.perc); return; }
     // The native step is 1% (see utils.js): the day grid is enforced
     // here, in JS, and both sliders are set to the snapped value.
-    piece.perc = snapPerc(+slider.value, p.num_days);
+    const nextPerc = snapPerc(+slider.value, p.num_days);
+    // Fixed days and the slider are alternative controls. Moving to a
+    // different day count deactivates the fixed days; a nudge that snaps
+    // back to their count leaves the fixed schedule intact.
+    if (!piece.custom_days?.length
+        || freqDays(nextPerc, p.num_days) !== freqDays(piece.perc, p.num_days)) {
+      piece.custom_days = null;
+      piece.perc = nextPerc;
+    }
     // Both copies of the slider (table row + mobile card) show the same
     // value, so update every visible one for this piece. The row label
     // shows "N days"; the card shows "N / M days".
@@ -1207,6 +1227,9 @@ document.addEventListener('input', (e) => {
       if (val) val.textContent = s.closest('.piece-card')
         ? `${freqDays(piece.perc, p.num_days)} / ${p.num_days}`
         : freqLabel(piece.perc, p.num_days);
+    });
+    $$(`[data-action="edit-days"][data-id="${piece.id}"]`).forEach((b) => {
+      b.textContent = daysButtonLabel(piece);
     });
     $('#pieces-per-day').textContent = t('perDayApprox', { x: piecesPerDay(p).toFixed(2) });
     persist();
@@ -1261,13 +1284,21 @@ document.addEventListener('change', (e) => {
     const n = clamp(Number.isNaN(raw) ? 8 : raw, 1, 31);
     // No render here (see mutateNoRender): `change` fires on blur and a
     // render would swallow the click that caused the blur. The day grid
-    // moved, so snap every frequency to it (Flask's updateSlider) and
-    // update the visible sliders in place.
+    // moved, so snap free frequencies to it (Flask's updateSlider),
+    // derive fixed frequencies from the days still in range, and update
+    // the visible controls in place.
     mutateNoRender(() => {
       p.num_days = n;
       p.day_names = Array.from({ length: n }, (_, i) => p.day_names[i] || `Jour ${i + 1}`);
-      p.pieces.forEach((pc) => { if (pc.custom_days) pc.custom_days = pc.custom_days.filter((d) => d < n); });
-      p.pieces.forEach((pc) => { pc.perc = snapPerc(pc.perc, n); });
+      p.pieces.forEach((pc) => {
+        if (pc.custom_days?.length) {
+          const kept = pc.custom_days.filter((d) => d < n);
+          setCustomDays(pc, kept, n);
+          if (!kept.length) pc.perc = snapPerc(pc.perc, n);
+        } else {
+          pc.perc = snapPerc(pc.perc, n);
+        }
+      });
     });
     syncFreqSliders();
     e.target.value = String(n);
@@ -1299,7 +1330,10 @@ document.addEventListener('change', (e) => {
 $('#days-save')?.addEventListener('click', () => {
   const dlg = $('#days-dialog'); const id = dlg.dataset.pieceId;
   const days = $$('#days-grid input:checked').map((c) => +c.value);
-  mutate(() => { const piece = prog().pieces.find((x) => x.id === id); if (piece) piece.custom_days = days.length ? days : null; });
+  mutate(() => {
+    const p = prog(); const piece = p.pieces.find((x) => x.id === id);
+    if (piece) setCustomDays(piece, days, p.num_days);
+  });
   dlg.close();
 });
 $('#notes-save')?.addEventListener('click', () => {
