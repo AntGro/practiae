@@ -41,6 +41,22 @@ export function blankProgram(over = {}) {
     pinned_routine: null, is_routine_pinned: false, ...over };
 }
 
+/**
+ * Set or clear a piece's fixed days. Nonempty fixed days are the
+ * schedule, so perc is derived from their count rather than left as a
+ * second, potentially contradictory frequency. Clearing them leaves
+ * perc alone: the piece keeps the same number of occurrences, but the
+ * generator may place them freely.
+ */
+export function setCustomDays(piece, days, numDays) {
+  const n = Math.max(1, Math.round(+numDays) || 1);
+  const fixed = [...new Set((Array.isArray(days) ? days : []).map(Number)
+    .filter((d) => Number.isInteger(d) && d >= 0 && d < n))].sort((a, b) => a - b);
+  piece.custom_days = fixed.length ? fixed : null;
+  if (fixed.length) piece.perc = (fixed.length / n) * 100;
+  return piece;
+}
+
 export function normaliseProgram(raw, orderIndex = 0) {
   const p = blankProgram({ ...raw, order_index: orderIndex });
   p.num_days = Math.max(1, Math.min(31, +p.num_days || 8));
@@ -56,12 +72,14 @@ export function normaliseProgram(raw, orderIndex = 0) {
   }
   p.pieces = (Array.isArray(raw?.pieces) ? raw.pieces : []).map((piece, i) => {
     const dp = piece.day_pattern ?? piece.custom_days ?? null;
-    return blankPiece({ ...piece, rank: i,
-      custom_days: Array.isArray(dp) ? [...dp].sort((a, b) => a - b) : null,
+    const pc = blankPiece({ ...piece, rank: i,
+      custom_days: null,
       tags: Array.isArray(piece.tags) ? [...piece.tags] : [],
       perc: Math.max(0, Math.min(100, +piece.perc || 0)),
       gap: Math.max(0, Math.min(30, Math.round(+piece.gap || 0))),
       duration_min: +piece.duration_min || 0 });
+    // Also repairs documents saved before fixed days drove perc.
+    return setCustomDays(pc, dp, p.num_days);
   });
   // Play log: valid entries only, deduplicated, pruned to the last
   // PLAY_LOG_DAYS days — a piece unplayed that long is due under any gap,
@@ -144,7 +162,10 @@ export function groupsAsRanks(program) {
 }
 /** Pieces in generation shape: day_pattern derived from custom_days. */
 export function generationPieces(program) {
-  return program.pieces.map((p) => ({ ...p, day_pattern: p.custom_days }));
+  return program.pieces.map((p) => {
+    const pc = setCustomDays({ ...p }, p.custom_days, program.num_days);
+    return { ...pc, day_pattern: pc.custom_days };
+  });
 }
 /** Frequency % -> gap in days, using the cycle length (see docs/gap-scheduling.md §6). */
 export function percToGap(perc, numDays) {
@@ -165,13 +186,16 @@ export function gapToPerc(gap, numDays) {
  * clearing the pinned routine (a frequency routine is not a gap
  * session and vice versa). The play log is kept. */
 export function convertMode(program, toMode) {
-  if (toMode === 'gap') {
-    program.mode = 'gap';
-    program.pieces.forEach((pc) => { pc.gap = percToGap(pc.perc, program.num_days); });
-  } else {
-    program.mode = 'frequency';
-    program.pieces.forEach((pc) => { pc.perc = gapToPerc(pc.gap, program.num_days); });
-  }
+  program.mode = toMode === 'gap' ? 'gap' : 'frequency';
+  program.pieces.forEach((pc) => {
+    // Fixed days are ignored in gap mode but preserved. Their count
+    // seeds the gap, and returning to frequency mode restores the
+    // fixed schedule instead of overwriting perc from the gap.
+    const fixed = pc.custom_days?.length
+      ? setCustomDays(pc, pc.custom_days, program.num_days).custom_days : null;
+    if (program.mode === 'gap') pc.gap = percToGap(pc.perc, program.num_days);
+    else if (!fixed) pc.perc = gapToPerc(pc.gap, program.num_days);
+  });
   program.pinned_routine = null;
   program.is_routine_pinned = false;
 }

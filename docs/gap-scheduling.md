@@ -38,8 +38,11 @@ history for display. Entries are deduplicated on `(date, piece_id)`.
 
 `custom_days` (fixed-day pieces) are ignored in gap mode: a gap
 schedule has no fixed program days, so there is nothing to pin a piece
-to. The Days button is hidden in gap mode. (A weekday constraint —
-"only on Mondays" — is a different feature and is out of scope.)
+to. The Days button is hidden in gap mode. They are preserved, though:
+their count seeds the gap on the way in, and returning to frequency
+mode restores the fixed schedule with `perc` derived from that count.
+(A weekday constraint — "only on Mondays" — is a different feature and
+is out of scope.)
 
 ## 2. Due / overdue
 
@@ -165,7 +168,9 @@ routine (a frequency routine is not a gap session and vice versa):
   `k = round(perc × num_days / 100)`; `k = 0` (never scheduled) maps
   to `gap = 30` (the maximum).
 - Gap → frequency: `k = round(num_days / (gap + 1))`;
-  `perc = snapPerc(k / num_days × 100, num_days)`.
+  `perc = snapPerc(k / num_days × 100, num_days)`. A piece with
+  preserved fixed days is the exception: those days resume ruling the
+  schedule, so `perc` is their count over `num_days`.
 
 Conversion is lossy (a gap of 7 over 8 days becomes 12.5% ≈ 1 day in
 8, which converts back to gap 7 — round trips are stable for the

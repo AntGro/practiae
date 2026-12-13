@@ -6,7 +6,7 @@ import { generateRoutine, pieceLabel, parseDayPattern, computeTagDistribution, t
 import { tagChartHTML, tagChartLegendHTML, textOn } from '../js/chart.js';
 import { optimizeRoutine, analyseRoutine, generateOptimizedRoutine } from '../js/optimize.js';
 import { monLikeProgram } from './mon-like-program.mjs';
-import { normaliseDoc, normaliseProgram, blankProgram, seedFromDefault, groupsAsRanks, percToGap, gapToPerc, convertMode } from '../js/store.js';
+import { normaliseDoc, normaliseProgram, blankProgram, seedFromDefault, groupsAsRanks, generationPieces, setCustomDays, percToGap, gapToPerc, convertMode } from '../js/store.js';
 import { buildSession, pieceStatus, dueLabel, todayStr, daysBetween, formatDayLabel, lastPlayedById, playedIdsOn } from '../js/session.js';
 import { formatDuration, parseDuration, freqDays, snapPerc, freqLabel, durationFromMinSec } from '../js/utils.js';
 import { t, setLang, getLang, setTheme, getTheme, applyTheme, STRINGS, LANGS } from '../js/prefs.js';
@@ -149,6 +149,32 @@ check('store: selected_day is kept and clamped', () => {
   assert.equal(normaliseProgram({ num_days: 8, selected_day: 99 }).selected_day, 7);
   assert.equal(normaliseProgram({ num_days: 8 }).selected_day, 0);
   assert.equal(blankProgram().selected_day, 0);
+});
+
+// Fixed days are the schedule, so their count drives perc. This also
+// repairs a document saved with the old, independent slider value;
+// clearing the days keeps the count, now freely placed.
+check('store: fixed days drive frequency on load, edit, generation and mode switch', () => {
+  const p = normaliseProgram({ num_days: 16, pieces: [
+    { title: 'Extensions', perc: 100, custom_days: [15, 0, 3, 3, 6, 9, 12, 99] },
+  ] });
+  const pc = p.pieces[0];
+  assert.deepEqual(pc.custom_days, [0, 3, 6, 9, 12, 15]);
+  assert.equal(pc.perc, 37.5); // 6 of 16 days, not the stored 100%
+  setCustomDays(pc, [], 16);
+  assert.equal(pc.custom_days, null);
+  assert.equal(pc.perc, 37.5);
+  setCustomDays(pc, [0, 4, 8, 12], 16);
+  assert.equal(pc.perc, 25);
+  pc.perc = 0; // even a stale in-memory value cannot suppress fixed days
+  assert.equal(generationPieces(p)[0].perc, 25);
+  assert.deepEqual(generationPieces(p)[0].day_pattern, [0, 4, 8, 12]);
+  convertMode(p, 'gap');
+  assert.equal(pc.gap, 3);
+  pc.gap = 0;
+  convertMode(p, 'frequency');
+  assert.deepEqual(pc.custom_days, [0, 4, 8, 12]);
+  assert.equal(pc.perc, 25);
 });
 
 // Frequency-mode done marks are stored on the pinned routine and

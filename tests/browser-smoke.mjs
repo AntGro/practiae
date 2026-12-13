@@ -802,6 +802,35 @@ try {
   await page.locator('#num-days').fill('8');
   await page.locator('#num-days').blur();
   await page.waitForTimeout(200);
+  // Fixed days drive the frequency: saving four days moves the slider
+  // from 8 to 4, shrinking the cycle derives it from the days still in
+  // range, and manually moving the slider afterwards deactivates them.
+  await page.locator('#pieces-body [data-action="edit-days"]').first().click();
+  await page.waitForSelector('#days-dialog[open]');
+  await page.evaluate(() => {
+    document.querySelectorAll('#days-grid input').forEach((c) => {
+      c.checked = [0, 1, 2, 7].includes(+c.value);
+    });
+  });
+  await page.locator('#days-save').click();
+  check('setting custom days updates the frequency',
+    (await page.locator('#pieces-body .perc-val').first().textContent())?.trim() === '4 days' &&
+    (await page.locator('.piece-card .perc-val').first().textContent())?.trim() === '4 / 8' &&
+    (await page.locator('#pieces-body [data-action="edit-days"]').first().textContent())?.trim() === 'Days 1, 2, 3, 8');
+  await page.locator('#num-days').fill('4');
+  await page.locator('#num-days').blur();
+  check('shrinking the cycle re-derives fixed-day frequency and label',
+    (await page.locator('#pieces-body .perc-val').first().textContent())?.trim() === '3 days' &&
+    (await page.locator('#pieces-body [data-action="edit-days"]').first().textContent())?.trim() === 'Days 1, 2, 3');
+  await page.locator('#num-days').fill('8');
+  await page.locator('#num-days').blur();
+  await page.locator('[data-piece-slider]').first().fill('50');
+  check('moving the slider deactivates fixed days',
+    (await page.locator('#pieces-body .perc-val').first().textContent())?.trim() === '4 days' &&
+    (await page.locator('#pieces-body [data-action="edit-days"]').first().textContent())?.trim() === 'Any day' &&
+    (await page.locator('.piece-card [data-action="edit-days"]').first().textContent())?.trim() === 'Any day');
+  await page.locator('[data-piece-slider]').first().fill('100');
+  await page.waitForTimeout(200);
   const stored = await page.evaluate(() => localStorage.getItem('practiae-gdrive:demo:v2.1.0:settings'));
   check('demo key used in localStorage', !!stored && stored.includes('Toutes les pièces'));
   const realKey = await page.evaluate(() => localStorage.getItem('practiae-gdrive:v1'));
