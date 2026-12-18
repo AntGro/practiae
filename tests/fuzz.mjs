@@ -595,8 +595,9 @@ const ACTIONS = [
     } },
   { id: 'routine-clear-done', when: (s) => s.routine && MOBILE && s.routineView && s.doneItems.length > 0,
     async run(page) {
-      await page.locator('[data-action="routine-clear-done"]').click();
-      return { predict: 'done marks cleared for the current day',
+      const which = rint(0, 1);
+      await page.locator('[data-action="routine-clear-done"]').nth(which).click();
+      return { predict: `${which === 0 ? 'top' : 'bottom'} Untick all clears the current day`,
         verify: (b, a) => a.doneItems.length ? `${a.doneItems.length} done item(s) left` : null };
     } },
   { id: 'unpin', when: (s) => s.routine && piecesView(s),
