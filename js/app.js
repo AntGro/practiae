@@ -670,18 +670,25 @@ function renderRoutine() {
     const composer = pc.composer ? `<span class="piece-composer">${esc(pc.composer)}</span>` : '';
     return `${chip}<span class="piece-title">${esc(pc.title)}</span>${composer}`;
   };
+  // The same action sits above and below a long day list, so clearing
+  // the day never means scrolling to the other end first.
+  const untickAllButton = doneCount > 0
+    ? `<button class="btn small" data-action="routine-clear-done" data-day="${day}">${esc(t('untickAll'))}</button>` : '';
   mob.innerHTML = `${staleNote}<div class="day-nav">
       <button class="btn" data-action="routine-day" data-day="${day - 1}" ${day === 0 ? 'disabled' : ''} aria-label="${esc(t('prevDayAria'))}">←</button>
       <div class="day-chips">${r.columns.map((c, i) => `<button class="day-chip ${i === day ? 'active' : ''}" data-action="routine-day" data-day="${i}">${esc(c)}</button>`).join('')}</div>
       <button class="btn" data-action="routine-day" data-day="${day + 1}" ${day === r.columns.length - 1 ? 'disabled' : ''} aria-label="${esc(t('nextDayAria'))}">→</button>
     </div>
-    <p class="muted">${esc(items.length === 1 ? t('daySummaryOne', { day: r.columns[day], minutes }) : t('daySummaryN', { n: items.length, day: r.columns[day], minutes }))}</p>
+    <div class="day-summary-row">
+      <p class="muted">${esc(items.length === 1 ? t('daySummaryOne', { day: r.columns[day], minutes }) : t('daySummaryN', { n: items.length, day: r.columns[day], minutes }))}</p>
+      ${untickAllButton}
+    </div>
     ${warningsHtml}
     <ol class="day-list">${items.map((item) => {
       const done = isDone(item);
       return `<li class="${done ? 'done' : ''}" data-action="routine-day-item" data-day="${day}" data-piece="${esc(item.label)}" data-piece-id="${esc(item.id || '')}"><span class="day-num">${esc(item.n)}</span><span class="day-tick" aria-hidden="true">${done ? '✓' : ''}</span><span class="day-label">${labelHTML(item.label)}</span>${item.dur ? `<span class="day-dur">${esc(formatDuration(item.dur))}</span>` : ''}</li>`;
     }).join('')}</ol>
-    ${doneCount > 0 ? `<button class="btn small" data-action="routine-clear-done" data-day="${day}">${esc(t('untickAll'))}</button>` : ''}
+    ${untickAllButton}
     <p class="muted small">${esc(t('tapToMarkDone'))}</p>`;
   revealActiveDayChip();
   const maxRows = r.data.length;

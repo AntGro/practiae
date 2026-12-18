@@ -896,7 +896,15 @@ try {
   await page.waitForSelector('#routine-mobile .day-list li', { timeout: 10000 });
   check('desktop: the tick survives reload (saved in the document)',
     (await page.locator('#routine-mobile .day-list li.done').count()) === 1);
-  await page.locator('[data-action="routine-clear-done"]').click();
+  check('desktop: Untick all is available above and below the day list',
+    await page.evaluate(() => {
+      const list = document.querySelector('#routine-mobile .day-list');
+      const buttons = [...document.querySelectorAll('#routine-mobile [data-action="routine-clear-done"]')];
+      return buttons.length === 2
+        && !!(buttons[0].compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING)
+        && !!(buttons[1].compareDocumentPosition(list) & Node.DOCUMENT_POSITION_PRECEDING);
+    }));
+  await page.locator('[data-action="routine-clear-done"]').last().click();
   await page.waitForTimeout(300);
   check('desktop: Untick all clears the persisted marks',
     (await page.locator('#routine-mobile .day-list li.done').count()) === 0);
@@ -1282,9 +1290,9 @@ try {
   await mob.waitForTimeout(200);
   await mob.locator('.day-chip[data-day="1"]').click(); // back to day 2
   await mob.waitForTimeout(200);
-  check('mobile: Untick all button appears when items are done',
-    (await mob.locator('[data-action="routine-clear-done"]').count()) === 1);
-  await mob.locator('[data-action="routine-clear-done"]').click();
+  check('mobile: Untick all appears above and below the list when items are done',
+    (await mob.locator('[data-action="routine-clear-done"]').count()) === 2);
+  await mob.locator('[data-action="routine-clear-done"]').first().click();
   await mob.waitForTimeout(200);
   check('mobile: Untick all clears the current day',
     (await mob.locator('.day-list li.done').count()) === 0 &&
@@ -1333,6 +1341,8 @@ try {
       const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       return log.length === 1 && log[0].date === ds;
     }));
+  check('gap: Untick all is also above and below the session list',
+    (await mob.locator('[data-action="routine-clear-done"]').count()) === 2);
   await mob.click('.mobile-bar [data-action="generate"]');
   await mob.waitForTimeout(400);
   check('gap: a ticked piece is not in the next session the same day',
