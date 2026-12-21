@@ -6,7 +6,7 @@
 // commit — so the cache moves with every release and a stale shell is
 // never served. tests/tests.js pins VERSION, js/version.js and this
 // file together, and checks that every shell file is precached.
-const CACHE_VERSION = 'practiae-1.2.7';
+const CACHE_VERSION = 'practiae-1.2.8';
 
 const PRECACHE_URLS = [
   './',
@@ -46,7 +46,18 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) => Promise.all(PRECACHE_URLS.map(async (url) => {
+        // cache:'reload', never addAll: Cloudflare's zone Browser Cache
+        // TTL rewrites _headers to max-age=14400 on .js files, so the
+        // HTTP cache can hold the previous build for four hours. A new
+        // worker that precaches from it installs a fresh cache name
+        // around stale code, and reopening the app changes nothing —
+        // measured 21 Dec 2026, when the replaced hero examples
+        // survived two releases on an iPhone.
+        const res = await fetch(url, { cache: 'reload' });
+        if (!res.ok) throw new Error(`precache ${url}: ${res.status}`);
+        await cache.put(url, res);
+      })))
       .then(() => self.skipWaiting())
   );
 });

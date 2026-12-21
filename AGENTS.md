@@ -134,8 +134,10 @@ One failed poll may be a blip; a Drive 500 or a conflict is not read-only.
 ## PWA
 
 `sw.js` is cache-first for same-origin requests and falls back to the cached
-app for navigations. Its precache list must be exact: `cache.addAll` fails the
-whole install if one entry returns 404, and a Node test pins the list against
+app for navigations. Its precache list must be exact: the install fails as a whole if one entry
+returns 404, and it fetches with `cache: 'reload'` because Cloudflare's zone
+TTL gives `.js` files four hours in the HTTP cache whatever `_headers` says —
+a new worker precaching from that cache wraps stale code in a fresh name, and a Node test pins the list against
 the files on disk. Cloudflare redirects `/app.html` to `/app`, so the worker
 rebuilds redirected cached responses before answering a navigation. Chromium
 checks do not verify iOS standalone behaviour; the owner's live phone test is
