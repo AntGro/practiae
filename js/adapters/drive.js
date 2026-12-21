@@ -105,23 +105,38 @@ export function clearDriveEmail() {
   try { localStorage.removeItem(EMAIL_KEY); } catch {}
 }
 
-// --- Offline mirror (DeLaClaw pattern) ---
+// --- Offline mirror + pending save (DeLaClaw pattern) ---
 // Every document the adapter has confirmed against Drive — loaded,
 // saved, or adopted from a poll — is mirrored to localStorage. If a
 // later load cannot reach Drive (or cannot get a token without
 // navigating away), the app boots from the mirror READ-ONLY instead
-// of falling back to the separate local dataset: the user's own
-// data stays visible, writes are refused, and a successful live
-// load (poll probe or Retry) exits read-only mode. Sign-out and
-// Delete my data clear the mirror. The mirror is deliberately NOT
-// bound to an account: the browser profile is assumed to be one
-// person's (owner's call, 5 Dec 2026) — a second account signing
-// in overwrites it on its first successful load.
+// of falling back to the separate local dataset. The same state is
+// entered in place when the network or the Google session dies while
+// the page is already open: the user's own data stays visible and
+// browsable, writes are refused, and a successful recovery (online
+// event, poll probe, or Retry) exits read-only mode.
+//
+// A change that was already made when the save failed is not thrown
+// away. It is kept as a pending record — the failed document plus the
+// last Drive-confirmed base it diverged from — so it survives a
+// reload and Practiae's full-page sign-in redirect alike. Recovery
+// loads Drive first, then merges per storage part: parts only the
+// pending save changed are kept, parts only Drive changed are
+// adopted, and Drive wins a part both sides changed (the same outcome
+// as the ordinary conflict path, where the poll adopts the remote).
+// Sign-out and Delete my data clear mirror and pending together. The
+// mirror is deliberately NOT bound to an account: the browser profile
+// is assumed to be one person's (owner's call, 5 Dec 2026) — a second
+// account signing in overwrites it on its first successful load.
 const MIRROR_KEY = 'practiae:drive-mirror';
+const PENDING_KEY = 'practiae:drive-pending';
+const cloneDoc = (doc) => JSON.parse(JSON.stringify(doc));
 export function writeDriveMirror(doc) {
+  const savedAt = Date.now();
   try {
-    localStorage.setItem(MIRROR_KEY, JSON.stringify({ email: getStoredDriveEmail(), savedAt: Date.now(), doc }));
+    localStorage.setItem(MIRROR_KEY, JSON.stringify({ email: getStoredDriveEmail(), savedAt, doc }));
   } catch {}
+  return savedAt;
 }
 export function readDriveMirror() {
   try {
@@ -132,6 +147,56 @@ export function readDriveMirror() {
 }
 export function clearDriveMirror() {
   try { localStorage.removeItem(MIRROR_KEY); } catch {}
+}
+export function readDrivePending() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
+    if (raw && raw.doc && Array.isArray(raw.doc.programs)
+        && raw.base && Array.isArray(raw.base.programs)) return raw;
+  } catch {}
+  return null;
+}
+export function clearDrivePending() {
+  try { localStorage.removeItem(PENDING_KEY); } catch {}
+}
+
+/** Three-way merge of a pending save against live Drive, per part. */
+export function mergePendingDoc(base, pending, live) {
+  const maps = [base, pending, live].map((doc) => new Map(
+    splitDoc(normaliseDoc(doc)).map((part) => [part.key, part.body])));
+  const [baseParts, pendingParts, liveParts] = maps;
+  const bodies = new Map();
+  const conflicts = [];
+  for (const key of new Set(maps.flatMap((m) => [...m.keys()]))) {
+    const b = baseParts.get(key) || null;
+    const p = pendingParts.get(key) || null;
+    const l = liveParts.get(key) || null;
+    const bj = b ? partJson(b) : null;
+    const pj = p ? partJson(p) : null;
+    const lj = l ? partJson(l) : null;
+    let chosen;
+    if (pj === bj) chosen = l;
+    else if (lj === bj || pj === lj) chosen = p;
+    else { conflicts.push(key); chosen = l; }
+    if (chosen) bodies.set(key, chosen);
+  }
+  return { doc: normaliseDoc(assembleDoc(bodies)), conflicts };
+}
+
+/** Classify a Drive failure as read-only-worthy, or null. */
+export function driveFailureReason(err) {
+  if (err?.driveAuth) return 'auth';
+  if (err?.authFailure) return null;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+  const msg = String(err?.message || err || '');
+  if (err instanceof TypeError
+      || /failed to fetch|networkerror|load failed|internet disconnected|network request failed/i.test(msg)) {
+    return 'offline';
+  }
+  return null;
+}
+function tokenExpiredError() {
+  return Object.assign(new Error(t('tokenExpired')), { driveAuth: true });
 }
 
 // Turn a sign-in failure into a message the user can act on. The origin
@@ -227,9 +292,14 @@ export async function getDriveToken(clientId, interactive = true) {
   // failure falls through — non-interactive callers throw
   // tokenExpired, interactive ones start the redirect sign-in.
   if (getStoredDriveEmail()) {
-    try { return await renewTokenSilently(clientId); } catch {}
+    try { return await renewTokenSilently(clientId); } catch (e) {
+      // Sign-out invalidated the renewal while it was in flight. That
+      // is a decision, not a failure to recover from — falling through
+      // would start the interactive redirect the user just opted out of.
+      if (e?.invalidated) throw e;
+    }
   }
-  if (!interactive) throw new Error(t('tokenExpired'));
+  if (!interactive) throw tokenExpiredError();
   // Remember the chosen mode across the round trip: the return lands on
   // the bare app page, without the hero's ?drive=1.
   try { localStorage.setItem('practiae:mode', 'drive'); } catch {}
@@ -349,7 +419,7 @@ function renewTokenSilently(clientId) {
 
 async function driveFetch(token, url, opts = {}) {
   const res = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, ...(opts.headers || {}) } });
-  if (res.status === 401) { clearDriveToken(); throw new Error(t('tokenExpired')); }
+  if (res.status === 401) { clearDriveToken(); throw tokenExpiredError(); }
   if (!res.ok) {
     let detail = '';
     try { detail = (await res.json()).error?.message || ''; } catch {}
@@ -387,7 +457,7 @@ async function readMd5(token, fileId) {
   } catch { return null; }
 }
 
-export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
+export function createDriveAdapter(clientId, onStatus, onRemoteChange, onReadOnlyChange) {
   let rootId = null;
   let legacy = null;       // { id, md5, json } — the v1 practiae.json, while it rules
   let legacyMode = false;  // migration failed at load: legacy path for this session
@@ -395,18 +465,56 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
   const partBodies = new Map();  // part key -> body, as last read or written
   const folderIds = new Map();   // program id -> Drive folder id
   let readOnly = false;
-  // Why the mirror fallback engaged: 'auth' (no token could be
-  // obtained — the session expired and silent renewal failed) vs
-  // 'offline' (a token existed but the live load failed). The app
-  // words the read-only state accordingly; Retry's behaviour also
-  // differs (reconnect() forces the interactive sign-in).
+  // Why read-only engaged: 'auth' (no token could be obtained — the
+  // session expired and silent renewal failed, or Drive answered 401)
+  // vs 'offline' (the browser went offline, or a Drive request could
+  // not reach the network). The app words the banner accordingly.
   let readOnlyReason = null;
+  let mirrorSavedAt = readDriveMirror()?.savedAt || null;
+  let pendingRecord = readDrivePending();
+  let pollNetworkFailures = 0;
   const readOnlyText = () => t(readOnlyReason === 'auth' ? 'sessionExpiredReadOnly' : 'offlineReadOnly');
   let saveTimer = null;
   let pollTimer = null;
   let pendingDoc = null;
   let saveInFlight = false;
   let destroyed = false;
+
+  function writeMirror(doc) { mirrorSavedAt = writeDriveMirror(doc); }
+  function persistPending(doc) {
+    if (!doc) return;
+    const mirror = readDriveMirror();
+    pendingRecord = {
+      savedAt: Date.now(),
+      baseSavedAt: pendingRecord?.baseSavedAt ?? mirror?.savedAt ?? null,
+      base: cloneDoc(pendingRecord?.base || mirror?.doc || normaliseDoc({ programs: [] })),
+      doc: cloneDoc(doc),
+    };
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify(pendingRecord)); } catch {}
+  }
+  function clearPending() { pendingRecord = null; clearDrivePending(); }
+  function enterReadOnly(reason) {
+    if (destroyed) return;
+    clearTimeout(saveTimer);
+    if (readOnly && readOnlyReason === reason) return;
+    readOnly = true;
+    readOnlyReason = reason;
+    startPolling();
+    onReadOnlyChange?.(true, reason);
+  }
+  function exitReadOnly() {
+    pollNetworkFailures = 0;
+    if (!readOnly) return;
+    readOnly = false;
+    readOnlyReason = null;
+    onReadOnlyChange?.(false, null);
+  }
+  function cachedDoc() {
+    pendingRecord = pendingRecord || readDrivePending();
+    const mirror = readDriveMirror();
+    mirrorSavedAt = mirror?.savedAt || pendingRecord?.baseSavedAt || null;
+    return pendingRecord?.doc || mirror?.doc || null;
+  }
 
   async function ensureRoot(token) {
     if (!rootId) rootId = await findOrCreateFolder(token, driveFolderName());
@@ -578,11 +686,20 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
         const token = await getDriveToken(clientId, false);
         await ensureRoot(token);
         await saveNow(token, docToSave);
-        writeDriveMirror(docToSave);
+        clearPending();
+        writeMirror(docToSave);
         onStatus?.({ state: 'saved', detail: t('statusSavedToDrive') });
       } catch (err) {
         pendingDoc = docToSave;
-        onStatus?.({ state: 'error', detail: String(err.message || err) });
+        const reason = driveFailureReason(err);
+        if (reason) {
+          // The edit was already made: keep it as the pending record,
+          // then stop further editing in place until recovery.
+          persistPending(docToSave);
+          enterReadOnly(reason);
+        } else {
+          onStatus?.({ state: 'error', detail: String(err.message || err) });
+        }
       } finally { saveInFlight = false; }
     }, DEBOUNCE_MS);
   }
@@ -595,82 +712,154 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
     setPart(key, file, body);
   }
 
-  function startPolling() {
-    clearInterval(pollTimer);
-    pollTimer = setInterval(async () => {
-      // Skip only while a save is actually in flight. A doc left pending
-      // by a FAILED save must not block polling: the poll is what
-      // refreshes the md5 baselines and adopts the remote version, so
-      // blocking it deadlocked every later save into the same conflict.
-      if (destroyed || saveInFlight) return;
-      if (readOnly) {
-        // Recovery probe: a full live load. On success loadFrom has
-        // cleared readOnly and re-mirrored; hand the live doc to the
-        // app, which drops the offline banner. Failures stay silent.
-        try {
-          const token = await getDriveToken(clientId, false);
-          const doc = await loadFrom(token);
-          onRemoteChange?.(doc || normaliseDoc({ programs: [] }));
-        } catch {}
+  // Load Drive, merge and save any pending change, then leave
+  // read-only mode. Every live entry point — boot, Retry, the online
+  // event, and the poll probe — goes through here, so a pending save
+  // cannot be lost merely because recovery happened by another route.
+  async function recoverLive(token) {
+    const live = await loadFrom(token);
+    pendingRecord = pendingRecord || readDrivePending();
+    if (!live) {
+      // Live Drive, but no Practiae data: the mirror and any pending
+      // save belong to data deleted elsewhere, so neither resurrects it.
+      clearPending();
+      clearDriveMirror();
+      mirrorSavedAt = null;
+      pendingDoc = null;
+      exitReadOnly();
+      startPolling();
+      return { doc: null, conflicts: [] };
+    }
+    if (!pendingRecord) {
+      writeMirror(live);
+      exitReadOnly();
+      startPolling();
+      return { doc: live, conflicts: [] };
+    }
+    const merged = mergePendingDoc(pendingRecord.base, pendingRecord.doc, live);
+    await saveNow(token, merged.doc);
+    pendingDoc = null;
+    clearPending();
+    writeMirror(merged.doc);
+    exitReadOnly();
+    startPolling();
+    return merged;
+  }
+
+  let recoveryInFlight = false;
+  async function probeRecovery() {
+    if (destroyed || !readOnly || saveInFlight || recoveryInFlight) return;
+    recoveryInFlight = true;
+    try {
+      const token = await getDriveToken(clientId, false);
+      const { doc, conflicts } = await recoverLive(token);
+      onRemoteChange?.(doc || normaliseDoc({ programs: [] }));
+      if (conflicts.length) onStatus?.({ state: 'error', detail: t('driveConflict') });
+    } catch (err) {
+      const reason = driveFailureReason(err);
+      if (reason && reason !== readOnlyReason) enterReadOnly(reason);
+    } finally { recoveryInFlight = false; }
+  }
+
+  async function pollOnce() {
+    // Skip only while a save is actually in flight. A doc left pending
+    // by a FAILED save must not block polling: the poll is what
+    // refreshes the md5 baselines and adopts the remote version, so
+    // blocking it deadlocked every later save into the same conflict.
+    if (destroyed || saveInFlight) return;
+    if (readOnly) { await probeRecovery(); return; }
+    if (!rootId) return;
+    try {
+      const token = await getDriveToken(clientId, false);
+      if (legacyMode) {
+        if (!legacy) return;
+        const tree = await listTree(token);
+        pollNetworkFailures = 0;
+        const remote = tree.files.find((f) => f.id === legacy.id);
+        if (remote && legacy.md5 && remote.md5Checksum && remote.md5Checksum !== legacy.md5) {
+          legacy.md5 = remote.md5Checksum;
+          const doc = await downloadJson(token, legacy.id);
+          legacy.json = JSON.stringify(doc, null, 2);
+          pendingDoc = null;
+          writeMirror(doc);
+          onRemoteChange?.(doc);
+        }
         return;
       }
-      if (!rootId) return;
-      try {
-        const token = await getDriveToken(clientId, false);
-        if (legacyMode) {
-          if (!legacy) return;
-          const tree = await listTree(token);
-          const remote = tree.files.find((f) => f.id === legacy.id);
-          if (remote && legacy.md5 && remote.md5Checksum && remote.md5Checksum !== legacy.md5) {
-            legacy.md5 = remote.md5Checksum;
-            const doc = await downloadJson(token, legacy.id);
-            legacy.json = JSON.stringify(doc, null, 2);
-            pendingDoc = null;
-            writeDriveMirror(doc);
-            onRemoteChange?.(doc);
-          }
-          return;
+      if (!partState.size) return;
+      const tree = await listTree(token);
+      pollNetworkFailures = 0;
+      const remoteById = new Map(tree.files.map((f) => [f.id, f]));
+      let changed = false;
+      for (const st of partState.values()) {
+        const remote = remoteById.get(st.fileId);
+        if (!remote || (st.md5 && remote.md5Checksum !== st.md5)) { changed = true; break; }
+      }
+      if (!changed) return;
+      // Settings first: it names the programs whose parts follow.
+      const settingsFile = tree.files.find((f) => f.name === SETTINGS_FILE && f.parents?.includes(rootId));
+      await refreshPart(token, tree, partKey.settings(), settingsFile);
+      const ids = (partBodies.get(partKey.settings())?.programs || []).map((e) => e.id);
+      for (const id of [...folderIds.keys()]) {
+        if (!ids.includes(id)) {
+          folderIds.delete(id);
+          for (const kind of PART_FILES) { partState.delete(partKey[kind](id)); partBodies.delete(partKey[kind](id)); }
         }
-        if (!partState.size) return;
-        const tree = await listTree(token);
-        const remoteById = new Map(tree.files.map((f) => [f.id, f]));
-        let changed = false;
-        for (const st of partState.values()) {
-          const remote = remoteById.get(st.fileId);
-          if (!remote || (st.md5 && remote.md5Checksum !== st.md5)) { changed = true; break; }
+      }
+      for (const id of ids) {
+        const folder = tree.folders.find((f) => f.name === id);
+        if (folder) folderIds.set(id, folder.id);
+        for (const kind of PART_FILES) {
+          const file = folder ? tree.files.find((f) => f.name === partFileName(kind) && f.parents?.includes(folder.id)) : null;
+          await refreshPart(token, tree, partKey[kind](id), file);
         }
-        if (!changed) return;
-        // Settings first: it names the programs whose parts follow.
-        const settingsFile = tree.files.find((f) => f.name === SETTINGS_FILE && f.parents?.includes(rootId));
-        await refreshPart(token, tree, partKey.settings(), settingsFile);
-        const ids = (partBodies.get(partKey.settings())?.programs || []).map((e) => e.id);
-        for (const id of [...folderIds.keys()]) {
-          if (!ids.includes(id)) {
-            folderIds.delete(id);
-            for (const kind of PART_FILES) { partState.delete(partKey[kind](id)); partBodies.delete(partKey[kind](id)); }
-          }
+      }
+      // The app adopts the remote doc as its new base; a stale
+      // pending save of the pre-adoption doc must not overwrite it.
+      pendingDoc = null;
+      const adopted = assembleDoc(partBodies);
+      writeMirror(adopted);
+      onRemoteChange?.(adopted);
+    } catch (err) {
+      const reason = driveFailureReason(err);
+      if (reason === 'auth') {
+        if (pendingDoc) persistPending(pendingDoc);
+        enterReadOnly('auth');
+      } else if (reason === 'offline') {
+        pollNetworkFailures += 1;
+        // One failed listing may be a blip. Two in a row, or the
+        // browser itself saying it is offline, is enough to stop
+        // editing in place rather than let saves keep failing.
+        if ((typeof navigator !== 'undefined' && navigator.onLine === false)
+            || pollNetworkFailures >= 2) {
+          if (pendingDoc) persistPending(pendingDoc);
+          enterReadOnly('offline');
         }
-        for (const id of ids) {
-          const folder = tree.folders.find((f) => f.name === id);
-          if (folder) folderIds.set(id, folder.id);
-          for (const kind of PART_FILES) {
-            const file = folder ? tree.files.find((f) => f.name === partFileName(kind) && f.parents?.includes(folder.id)) : null;
-            await refreshPart(token, tree, partKey[kind](id), file);
-          }
-        }
-        // The app adopts the remote doc as its new base; a stale
-        // pending save of the pre-adoption doc must not overwrite it.
-        pendingDoc = null;
-        const adopted = assembleDoc(partBodies);
-        writeDriveMirror(adopted);
-        onRemoteChange?.(adopted);
-      } catch { /* poll failures are silent; next poll retries */ }
-    }, POLL_MS);
+      }
+      // Other poll failures stay silent; the next poll retries.
+    }
+  }
+
+  function startPolling() {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(pollOnce, POLL_MS);
+  }
+
+  const onOffline = () => {
+    if (destroyed || (!rootId && !cachedDoc())) return;
+    if (pendingDoc) persistPending(pendingDoc);
+    enterReadOnly('offline');
+  };
+  const onOnline = () => { if (readOnly) void probeRecovery(); };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
   }
 
   // The live load: account hint, root folder, then the split
-  // parts (or the legacy file, migrated on the way). Mirrors
-  // the confirmed document on success.
+  // parts (or the legacy file, migrated on the way). It deliberately
+  // does not mirror or leave read-only mode by itself — recoverLive()
+  // owns that, because a pending save must be merged first.
   async function loadFrom(token) {
     // Cache the account address for login_hint on future re-auth
     // (DeLaClaw does the same) — non-fatal: the hint just stays
@@ -683,11 +872,7 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
     const tree = await listTree(token);
     const settingsFile = tree.files.find((f) => f.name === SETTINGS_FILE);
     if (settingsFile) {
-      const doc = await loadParts(token, tree, settingsFile);
-      readOnly = false;
-      writeDriveMirror(doc);
-      startPolling();
-      return doc;
+      return loadParts(token, tree, settingsFile);
     }
     const legacyFile = tree.files.find((f) => f.name === DATA_FILE_NAME);
     if (legacyFile) {
@@ -710,15 +895,8 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
         });
         legacy = null;
       } catch { legacyMode = true; }
-      readOnly = false;
-      writeDriveMirror(doc);
-      startPolling();
       return doc;
     }
-    // Live Drive, but no Practiae data: any mirror is stale (the
-    // data was deleted elsewhere) — drop it.
-    readOnly = false;
-    clearDriveMirror();
     return null;
   }
 
@@ -730,39 +908,42 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
     folderUrl() { return rootId ? `https://drive.google.com/drive/folders/${rootId}` : null; },
     async load() {
       // Non-interactive token first (existing token or silent
-      // renewal). With a token, a network failure falls back to the
-      // mirror; without one, the mirror still wins over navigating
-      // away to a sign-in that may not even be reachable — the
-      // redirect sign-in only happens when there is no mirror.
+      // renewal). With a token, recovery loads Drive and merges any
+      // pending save; a network or auth failure falls back to the
+      // pending document if there is one, otherwise the mirror.
+      // Without a token, cached data still wins over navigating away
+      // to a sign-in that may not even be reachable — the redirect
+      // sign-in only happens when this device has nothing cached.
       let token = null;
       try { token = await getDriveToken(clientId, false); } catch (e) {
         if (e?.authFailure) throw e;
       }
       if (token) {
-        try { return await loadFrom(token); } catch (e) {
-          const mirror = readDriveMirror();
-          if (mirror) { readOnly = true; readOnlyReason = 'offline'; startPolling(); return mirror.doc; }
+        try { return (await recoverLive(token)).doc; } catch (e) {
+          const cached = cachedDoc();
+          if (cached) { enterReadOnly(driveFailureReason(e) || 'offline'); return cached; }
           throw e;
         }
       }
-      const mirror = readDriveMirror();
-      if (mirror) { readOnly = true; readOnlyReason = 'auth'; startPolling(); return mirror.doc; }
-      return loadFrom(await getDriveToken(clientId, true));
+      const cached = cachedDoc();
+      if (cached) { enterReadOnly('auth'); return cached; }
+      return (await recoverLive(await getDriveToken(clientId, true))).doc;
     },
     get readOnly() { return readOnly; },
     get readOnlyReason() { return readOnly ? readOnlyReason : null; },
+    get mirrorSavedAt() { return mirrorSavedAt; },
+    get hasPending() { return !!pendingRecord; },
     // Force the interactive sign-in (the full-page redirect) and
-    // load live, bypassing the mirror. This is the only way out of
-    // the 'auth' read-only state: load() prefers the mirror over
-    // navigating away, so a plain retry would land straight back
-    // on it. In the usual case the redirect navigates the page away
-    // and this promise never settles — the returning page boots
-    // live on the fragment token.
+    // recover live, bypassing the cached fallback. This is the only
+    // manual way out of the 'auth' read-only state: load() prefers
+    // cached data over navigating away, so a plain retry would land
+    // straight back on it. In the usual case the redirect navigates
+    // the page away and this promise never settles — the pending
+    // record is already persisted, so the returning page merges it
+    // during boot instead of losing the edit with the old page.
     async reconnect() {
       const token = await getDriveToken(clientId, true);
-      const doc = await loadFrom(token);
-      readOnlyReason = null;
-      return doc;
+      return (await recoverLive(token)).doc;
     },
 
     async save(doc) {
@@ -773,10 +954,21 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
       if (readOnly) throw new Error(readOnlyText());
       clearTimeout(saveTimer);
       pendingDoc = null;
-      const token = await getDriveToken(clientId, interactive);
-      await ensureRoot(token);
-      await saveNow(token, doc);
-      writeDriveMirror(doc);
+      try {
+        const token = await getDriveToken(clientId, interactive);
+        await ensureRoot(token);
+        await saveNow(token, doc);
+        clearPending();
+        writeMirror(doc);
+      } catch (err) {
+        const reason = driveFailureReason(err);
+        if (reason) {
+          pendingDoc = doc;
+          persistPending(doc);
+          enterReadOnly(reason);
+        }
+        throw err;
+      }
     },
     async status() { return { ok: !!cachedToken, detail: partState.size || legacy ? t('driveFileStatus', { folder: driveFolderName() }) : t('driveNoFile') }; },
     // Delete my data (Settings): delete the whole Practiae subtree —
@@ -795,8 +987,18 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange) {
       await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${rootId}`, { method: 'DELETE' });
       rootId = null; legacy = null; legacyMode = false;
       partState.clear(); partBodies.clear(); folderIds.clear();
+      clearPending();
       clearDriveMirror();
+      mirrorSavedAt = null;
     },
-    destroy() { destroyed = true; clearTimeout(saveTimer); clearInterval(pollTimer); },
+    destroy() {
+      destroyed = true;
+      clearTimeout(saveTimer);
+      clearInterval(pollTimer);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('offline', onOffline);
+        window.removeEventListener('online', onOnline);
+      }
+    },
   };
 }

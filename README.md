@@ -1,24 +1,20 @@
 # Practiae — front-only, Google Drive storage
 
-Live: **https://antgro.github.io/practiae/** — a welcome page offering the
-demo or Google Drive sign-in. App: [/app.html](https://antgro.github.io/practiae/app.html)
-(demo: [/demo.html](https://antgro.github.io/practiae/demo.html)).
+Live: **https://practiae.com** — a welcome page offering the demo, Google
+Drive, or local storage. Practiae is a generalized practice-routine platform,
+not a piano-specific app, even though the seed program is musical.
 
 Single-page app, no build step, no framework, vanilla JS (ES modules).
-Data lives in the user's Google Drive, one file. Same architecture as
-DeLaClaw. The old Flask app in `routine_render/` is untouched.
+Drive data lives in the user's own Google Drive, split into small files so a
+save moves only what changed. The old Flask app remains a separate reference.
 
-## Hosting (GitHub Pages)
+## Hosting
 
-The repo is static files only, so GitHub Pages serves it directly:
-Settings → Pages → Build and deployment → Source: **Deploy from a branch**
-→ Branch: **main**, folder: **/(root)** → Save. The site builds in about
-a minute at `https://antgro.github.io/practiae/`.
-
-Note: Google Drive sign-in works only if `https://antgro.github.io` is an
-authorised JavaScript origin on the OAuth client (see `js/config.js`).
-Until it is added, the hosted site still works in local mode and as the
-demo — only the Drive sign-in button will fail with an origin error.
+Cloudflare Pages deploys `main` to practiae.com and `www.practiae.com` with
+no build command and the repository root as output. GitHub Pages also serves
+the static files. Google sign-in works only on origins and redirect paths
+registered on the OAuth client, so a new hostname needs that registration as
+well as a check of the production-folder list in `js/config.js`.
 
 ## Run locally
 
@@ -38,13 +34,14 @@ from the Flask app).
 ## Demo version (no sign-in, localStorage only)
 
 `demo.html` — same UI, Drive controls hidden, no Google code loaded at
-all. Data lives in `localStorage` under its own key
-(`practiae-gdrive:demo:v1`), so demo edits never touch the real local data
+all. Data lives in `localStorage` under its own
+`practiae-gdrive:demo` key base, split by schema version, so demo edits never
+touch the real local data
 or Drive. `index.html?demo=1` does the same thing.
 
 ## Google Drive mode
 
-Click **Google Drive** in the header. That signs in with a direct OAuth
+Choose **Google Drive** on the welcome page, or connect it from local mode. That signs in with a direct OAuth
 redirect (`drive.file` scope only — the app can only see files it created)
 and stores the document split into small files in a Drive folder named
 `PractiaeDev` on localhost / `Practiae` on practiae.com: `settings.json`
@@ -63,7 +60,22 @@ load and kept as `practiae.backup-v1.json`.
   instead of being overwritten.
 - Drive is polled every 30s; parts that changed remotely are downloaded
   and the document is reloaded.
-- The token lives in `sessionStorage` only.
+- The token lives in `sessionStorage` only. The account address is cached
+  as a sign-in hint, never as an identity check.
+
+### Offline and read-only
+
+The installed app precaches its whole shell, and every Drive-confirmed
+document is mirrored on the device. Losing the network or the Google session
+— at startup or while the page is open — switches Drive mode to read-only
+instead of falling back to different local data. Programs, days, search, and
+filters remain browsable, the banner says when Drive last synced, and edits
+are refused until recovery.
+
+A change made just before its save failed is kept as a pending record. It
+survives a reload and the full-page sign-in redirect; when Drive returns, the
+app merges it per storage part against the live document and syncs the
+result. Local and demo modes stay fully editable offline.
 
 Default OAuth client id is DeLaClaw's. It works only if the current origin
 is an authorised JavaScript origin on that client. If Google answers with
@@ -100,12 +112,12 @@ Settings — or pass `?client_id=...`.
 ```sh
 node tests/tests.js   # generation invariants (counts, fixed days, groups, tags) + store import
 # with the server running (node serve.mjs):
-node tests/browser-smoke.mjs   # headless Chromium: demo loads, edit persists, Generate + chart, add piece
+node tests/browser-smoke.mjs   # headless Chromium, including a fake Drive and offline recovery
+node tests/fuzz.mjs 12 150     # seeded interaction fuzz; add --mobile or --local as needed
 ```
 
-Note: the Muse cloud/device browsers cannot reach `localhost:8000` on
-this machine, so live browser tests run in headless Chromium here
-(`browser-smoke.mjs`), not via `browser.browse`.
+Chromium checks do not verify iOS standalone behaviour; that needs a live
+phone test.
 
 ## Files
 
@@ -153,5 +165,7 @@ handlers, so one delegated handler serves both.
 - `js/store.js` — document model, normalisation, Flask import
 - `js/config.js` — client id, Drive folder naming, scope
 - `js/adapters/local.js` — localStorage
-- `js/adapters/drive.js` — GIS + Drive single-file adapter
+- `js/adapters/drive.js` — redirect sign-in, silent renewal, split Drive storage, offline mirror and pending saves
+- `js/parts.js` — the document's storage parts, with settings as the commit point
+- `AGENTS.md` — the operating manual and invariants for coding agents
 - `data/default_routine.json` — seed program, copied from the Flask app
