@@ -83,17 +83,8 @@ function generate(key) {
     rank: i + 1, title: t(titleKey), composer: '', perc,
     tags: [tagNames[tag]], day_pattern: fixed ?? null, duration_min: duration,
   }));
-  // The greedy draw is random and its spacing quality varies a lot
-  // between draws (the optimizer can't always undo a clumped start under
-  // a tight duration balance), so the preview keeps the best-spaced of
-  // a few runs of the same engine rather than showing a lucky or
-  // unlucky single draw.
-  let gen = null;
-  for (let i = 0; i < 8; i++) {
-    const run = generateOptimizedRoutine(
-      { num_days: 7, pieces }, ex.exclusion, ex.inclusion, { balanceBy: 'duration' });
-    if (!gen || run.stats.gapAfter < gen.stats.gapAfter) gen = run;
-  }
+  const gen = generateOptimizedRoutine(
+    { num_days: 7, pieces }, ex.exclusion, ex.inclusion, { balanceBy: 'duration' });
   // The chart's hash colours can collide across four tags; the example
   // owns its palette, and the day dots read from the same map.
   const colors = Object.fromEntries(ex.tags.map(([k, c]) => [t(k), c]));

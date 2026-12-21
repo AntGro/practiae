@@ -528,6 +528,32 @@ check('store: balance_by defaults to pieces, validates on load', () => {
   assert.equal(normaliseProgram({ name: 'X', pieces: [], balance_by: 'weird' }).balance_by, 'pieces');
 });
 
+check('optimizer: generation keeps the best of several time-boxed draws', () => {
+  const pieces = [
+    ['mob', 100, 10], ['warm', 29, 10], ['int', 29, 40], ['easy', 43, 35],
+    ['long', 14, 90, [6]], ['squat', 29, 45, [0, 3]], ['upper', 29, 40],
+    ['core', 43, 15], ['pull', 57, 15], ['hand', 43, 15], ['bal', 29, 15], ['dead', 14, 40],
+  ].map(([title, perc, d, dp], i) => mkPiece({
+    rank: i + 1, title, perc, duration_min: d, day_pattern: dp ?? null }));
+  const program = { num_days: 7, pieces };
+  // A week draws fast, so the budget admits the full set of draws, and
+  // the kept run reaches the flat balance a single draw often misses.
+  for (let run = 0; run < 5; run++) {
+    const { stats } = generateOptimizedRoutine(program, [[3, 5]], [[2, 3]], { balanceBy: 'duration' });
+    assert.equal(stats.draws, 12);
+    assert.ok(stats.balanceAfter <= 93, `balance ${stats.balanceAfter}`);
+  }
+  // The budget is predictive: no budget, no second draw.
+  assert.equal(generateOptimizedRoutine(program, [], [], { budgetMs: 0 }).stats.draws, 1);
+  assert.equal(generateOptimizedRoutine(program, [], [], { maxDraws: 3 }).stats.draws, 3);
+  // A perfect program (everything daily) and a fully fixed one stop at
+  // one draw instead of burning the budget on identical runs.
+  const daily = { num_days: 7, pieces: pieces.map((x) => ({ ...x, perc: 100, day_pattern: null })) };
+  assert.equal(generateOptimizedRoutine(daily).stats.draws, 1);
+  const fixed = { num_days: 7, pieces: pieces.map((x, i) => ({ ...x, day_pattern: [i % 7] })) };
+  assert.equal(generateOptimizedRoutine(fixed).stats.draws, 1);
+});
+
 check('optimizer: generateOptimizedRoutine is the wired Generate path', () => {
   for (let run = 0; run < 3; run++) {
     const { program, exclusionGroups, inclusionGroups } = monLikeProgram();
