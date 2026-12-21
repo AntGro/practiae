@@ -974,7 +974,9 @@ try {
     return r.top >= 0 && r.top < window.innerHeight;
   }, { timeout: 5000 });
   check('Generate scrolls to the routine', true);
-  check('tag chart rendered (vertical bars, one column per day)', (await page.locator('#tag-chart .tag-dist-col').count()) === 8);
+  check('tag chart rendered (one bar per day, vertical when they fit)',
+    (await page.locator('#tag-chart .tag-dist-col').count()) === 8 &&
+    !(await page.locator('#tag-chart .tag-dist-chart').evaluate((el) => el.classList.contains('horizontal'))));
   check('tag chart legend lists all 27 tags with cycle totals',
     (await page.locator('#tag-chart .legend-item').count()) === 27 &&
     (await page.locator('#tag-chart .tag-dist-segment-value').count()) > 0);
@@ -1372,6 +1374,13 @@ try {
     !(await mob.locator('.piece-card').first().isVisible()));
   const day1 = await mob.locator('.day-list li').count();
   check('mobile: day view lists one day of pieces', day1 > 0, `got ${day1}`);
+  check('mobile: a 16-day chart lies down, one labelled row per day',
+    await mob.evaluate(() => {
+      const chart = document.querySelector('#tag-chart .tag-dist-chart');
+      const labels = [...chart.querySelectorAll('.tag-dist-col-label')];
+      return chart.classList.contains('horizontal') && labels.length === 16 &&
+        labels.every((el) => el.scrollWidth <= el.clientWidth + 1);
+    }));
   check('mobile: routine table hidden, day view shown',
     !(await mob.locator('.routine-table').isVisible()) && (await mob.locator('.routine-mobile').isVisible()));
   // Regression: with a late day selected, a fresh page load followed
