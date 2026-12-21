@@ -12,9 +12,9 @@ import { buildSession, todayStr, dueLabel, lastPlayedById, playedIdsOn, formatDa
 import { pieceLabel, tagColor, mixHex, parseDayPattern } from './generate.js';
 import { generateOptimizedRoutine } from './optimize.js';
 import { createLocalAdapter, DEMO_BASE, clearLocalData } from './adapters/local.js';
-import { createDriveAdapter, getDriveToken, clearDriveToken, clearDriveEmail, clearDriveMirror, getStoredDriveEmail, driveRedirectPending } from './adapters/drive.js';
+import { createDriveAdapter, getDriveToken, clearDriveToken, clearDriveEmail, clearDriveMirror, clearDrivePending, getStoredDriveEmail, driveRedirectPending } from './adapters/drive.js';
 import { tagChartHTML, tagChartLegendHTML } from './chart.js';
-import { t, getLang, setLang, getTheme, setTheme, applyTheme, applyStaticI18n } from './prefs.js';
+import { t, getLang, LOCALES, setLang, getTheme, setTheme, applyTheme, applyStaticI18n } from './prefs.js';
 import { lucideIcon } from './icons.js';
 import { APP_VERSION } from './version.js';
 
@@ -56,6 +56,7 @@ let hideZero = false;
 let searchQuery = '';
 let routineDay = 0; // day-by-day routine view: which day is shown (mirrors prog.selected_day, which is saved)
 let routineProgId = null; // program routineDay was loaded from
+let browsingProgramId = null; // read-only program selection: view state, never document state
 let mobileView = 'pieces'; // phone view toggle: 'pieces' (edit) or 'routine' (day view)
 // Frequency mode: done marks live on the pinned routine itself
 // (keys "day::label"), so they are saved in the document — Drive-synced
@@ -105,8 +106,15 @@ function persist() {
 // refuses through this guard before touching the document, so
 // nothing diverges from the last synced state. The adapter's
 // save/flush refuse as a second line.
-function readOnlyMessage() {
-  return t(adapter?.readOnlyReason === 'auth' ? 'sessionExpiredReadOnly' : 'offlineReadOnly');
+function readOnlyMessage(source = adapter) {
+  const parts = [t(source?.readOnlyReason === 'auth' ? 'sessionExpiredReadOnly' : 'offlineReadOnly')];
+  if (source?.mirrorSavedAt) {
+    const time = new Date(source.mirrorSavedAt).toLocaleString(LOCALES[getLang()] || 'en-GB',
+      { dateStyle: 'medium', timeStyle: 'short' });
+    parts.push(t('lastSynced', { time }));
+  }
+  if (source?.hasPending) parts.push(t('pendingKept'));
+  return parts.join(' ');
 }
 function editRefused() {
   if (adapter?.readOnly) { setStatus('error', readOnlyMessage()); return true; }
@@ -128,7 +136,50 @@ function mutateNoRender(fn) {
   fn(); renumber(currentProgram(doc)); persist();
 }
 
-function prog() { return currentProgram(doc); }
+function prog() {
+  if (adapter?.readOnly && browsingProgramId) {
+    return doc?.programs.find((p) => p.id === browsingProgramId) || currentProgram(doc);
+  }
+  return currentProgram(doc);
+}
+
+// Adopt a document Drive has just confirmed. A program chosen while
+// read-only was only view state, so the cached document never changed;
+// once Drive is live again, keep the user where they are by making
+// that selection the synced current program.
+function adoptDriveDoc(remoteDoc, drive = adapter) {
+  doc = normaliseDoc(remoteDoc);
+  let selectionChanged = false;
+  if (browsingProgramId && doc.current_program_id !== browsingProgramId
+      && doc.programs.some((p) => p.id === browsingProgramId)) {
+    doc.current_program_id = browsingProgramId;
+    doc.programs.forEach((x) => { x.is_current = x.id === browsingProgramId; });
+    selectionChanged = true;
+  }
+  browsingProgramId = null;
+  render();
+  if (!drive?.readOnly) hideDriveError();
+  if (selectionChanged) persist();
+  else setStatus('saved', t('statusUpdatedFromDrive'));
+}
+
+function makeDriveAdapter() {
+  let drive;
+  drive = createDriveAdapter(clientId,
+    (ev) => setStatus(ev.state, ev.detail || ''),
+    (remoteDoc) => adoptDriveDoc(remoteDoc, drive),
+    (readOnly) => {
+      // A Drive adapter still being loaded for a mode switch is not
+      // the app's adapter yet; switchMode shows its state once it is.
+      if (adapter !== drive) return;
+      if (readOnly) {
+        const message = readOnlyMessage(drive);
+        showDriveError(message);
+        setStatus('error', message);
+      } else hideDriveError();
+    });
+  return drive;
+}
 
 // ---------- rendering ----------
 function renderPrograms() {
@@ -850,6 +901,7 @@ function renderFooter() {
 
 // ---------- inline editing (Enter saves, blur/Esc cancels) ----------
 function startTextEdit(cell, field, id) {
+  if (editRefused()) return;
   const p = prog(); const piece = p.pieces.find((x) => x.id === id);
   if (!piece || cell.querySelector('input')) return;
   const originalHTML = cell.innerHTML; // restore on cancel (no full render — see below)
@@ -990,9 +1042,7 @@ async function switchMode(next) {
   if (next === 'drive') {
     try {
       setStatus('saving', t('statusSigningIn'));
-      const drive = createDriveAdapter(clientId,
-        (ev) => setStatus(ev.state, ev.detail || ''),
-        (remoteDoc) => { doc = normaliseDoc(remoteDoc); render(); setStatus('saved', t('statusUpdatedFromDrive')); if (!drive.readOnly) hideDriveError(); });
+      const drive = makeDriveAdapter();
       const remote = await drive.load();
       if (remote) { doc = normaliseDoc(remote); }
       else { await drive.flush(doc); setStatus('saved', t('statusCreatedInDrive')); }
@@ -1048,6 +1098,7 @@ async function deleteMyData() {
   clearDriveToken();
   clearDriveEmail();
   clearDriveMirror();
+  clearDrivePending();
   clearLocalData();
   try { localStorage.removeItem('practiae:mode'); } catch {}
   location.href = 'index.html';
@@ -1068,7 +1119,10 @@ document.addEventListener('click', async (e) => {
     // from the current program's tags only, so a filter from another
     // program would keep filtering with no checkbox to clear it — the
     // list showed 0 pieces and even Add piece stayed invisible.
-    case 'switch-program': filterTags = []; mutate(() => { doc.current_program_id = id; doc.programs.forEach((x) => { x.is_current = x.id === id; }); }); break;
+    case 'switch-program': filterTags = [];
+      if (adapter?.readOnly) { browsingProgramId = id; render(); }
+      else mutate(() => { doc.current_program_id = id; doc.programs.forEach((x) => { x.is_current = x.id === id; }); });
+      break;
     case 'add-program': { const np = blankProgram({ name: t('programN', { n: doc.programs.length + 1 }), order_index: doc.programs.length });
       filterTags = []; mutate(() => { doc.programs.push(np); doc.current_program_id = np.id; }); break; }
     case 'rename-program': { const name = prompt(t('programNamePrompt'), p.name); if (name?.trim()) mutate(() => { p.name = name.trim(); }); break; }
@@ -1163,7 +1217,7 @@ document.addEventListener('click', async (e) => {
     case 'save-group': if (groupDraft.selected.size < 2) { alert(t('pickTwoPieces')); break; }
       mutate(() => { p[groupDraft.kind].push([...groupDraft.selected]); groupDraft = { kind: null, selected: new Set() }; }); break;
     case 'delete-group': mutate(() => { p[el.dataset.kind].splice(+el.dataset.index, 1); }); break;
-    case 'sign-out-drive': clearDriveToken(); clearDriveMirror(); if (mode === 'drive') await switchMode('local'); setStatus('saved', t('statusSignedOut')); break;
+    case 'sign-out-drive': clearDriveToken(); clearDriveMirror(); clearDrivePending(); browsingProgramId = null; if (mode === 'drive') await switchMode('local'); setStatus('saved', t('statusSignedOut')); break;
     case 'retry-drive': {
       // From the read-only mirror, a plain switchMode would load
       // the mirror again (load() prefers it over navigating away)
@@ -1172,12 +1226,13 @@ document.addEventListener('click', async (e) => {
       // navigates away and nothing below runs; the returning page
       // boots live on the fragment token.
       if (adapter?.kind === 'drive' && adapter.readOnly && adapter.reconnect) {
+        const drive = adapter;
         try {
-          const remote = await adapter.reconnect();
-          if (remote) { doc = normaliseDoc(remote); render(); }
+          const remote = await drive.reconnect();
+          if (adapter !== drive) break; // signed out while reconnecting
+          if (remote) adoptDriveDoc(remote);
           hideDriveError();
-          setStatus('saved', t('statusLoadedFromDrive'));
-        } catch (e) { setStatus('error', String(e.message || e)); }
+        } catch (e) { if (adapter === drive) setStatus('error', String(e.message || e)); }
         break;
       }
       hideDriveError(); const err = await switchMode('drive');
@@ -1384,6 +1439,14 @@ $('#tags-search')?.addEventListener('keydown', (e) => {
 
 // ---------- boot ----------
 async function boot() {
+  // Ask the browser not to evict the app shell, local data, or Drive
+  // mirror under storage pressure. Best effort: some browsers grant
+  // this only to installed or frequently used sites.
+  try {
+    if (navigator.storage?.persist && !(await navigator.storage.persisted())) {
+      await navigator.storage.persist();
+    }
+  } catch {}
   // Preferences first, so the first paint is already in the right
   // language and theme. setLang also applies the static translations.
   applyTheme(getTheme());
@@ -1402,9 +1465,7 @@ async function boot() {
   $('#setting-language').value = getLang();
   try {
     if (mode === 'drive' && !DEMO) {
-      adapter = createDriveAdapter(clientId,
-        (ev) => setStatus(ev.state, ev.detail || ''),
-        (remoteDoc) => { doc = normaliseDoc(remoteDoc); render(); setStatus('saved', t('statusUpdatedFromDrive')); if (!adapter.readOnly) hideDriveError(); });
+      adapter = makeDriveAdapter();
       const remote = await adapter.load();
       doc = remote ? normaliseDoc(remote) : null;
       // The load may have just refreshed the cached account address.

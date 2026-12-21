@@ -10,7 +10,7 @@ import { normaliseDoc, normaliseProgram, blankProgram, seedFromDefault, groupsAs
 import { buildSession, pieceStatus, dueLabel, todayStr, daysBetween, formatDayLabel, lastPlayedById, playedIdsOn } from '../js/session.js';
 import { formatDuration, parseDuration, freqDays, snapPerc, freqLabel, durationFromMinSec } from '../js/utils.js';
 import { t, setLang, getLang, setTheme, getTheme, applyTheme, STRINGS, LANGS } from '../js/prefs.js';
-import { signInErrorMessage, parseRedirectHash, writeDriveMirror, readDriveMirror, clearDriveMirror, waitUntilTabUsable } from '../js/adapters/drive.js';
+import { signInErrorMessage, parseRedirectHash, writeDriveMirror, readDriveMirror, clearDriveMirror, mergePendingDoc, driveFailureReason, waitUntilTabUsable } from '../js/adapters/drive.js';
 import { splitDoc, assembleDoc } from '../js/parts.js';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
@@ -339,6 +339,30 @@ check('parts: missing parts degrade to empty defaults', () => {
     assert.equal(readDriveMirror(), null);
     clearDriveMirror();
     assert.equal(readDriveMirror(), null);
+  });
+  check('drive pending: recovery merges disjoint parts and Drive wins conflicts', () => {
+    const base = normaliseDoc({ current_program_id: 'p1', programs: [
+      { id: 'p1', name: 'One', pieces: [{ id: 'a', title: 'A' }] },
+      { id: 'p2', name: 'Two', pieces: [] }] });
+    const pending = JSON.parse(JSON.stringify(base));
+    pending.programs[0].pieces[0].title = 'Pending title';
+    const live = JSON.parse(JSON.stringify(base));
+    live.programs[1].selected_day = 3;
+    const merged = mergePendingDoc(base, pending, live);
+    assert.deepEqual(merged.conflicts, []);
+    assert.equal(merged.doc.programs[0].pieces[0].title, 'Pending title');
+    assert.equal(merged.doc.programs[1].selected_day, 3);
+    live.programs[0].pieces[0].title = 'Live title';
+    const conflict = mergePendingDoc(base, pending, live);
+    assert.deepEqual(conflict.conflicts, ['pieces:p1']);
+    assert.equal(conflict.doc.programs[0].pieces[0].title, 'Live title');
+    assert.equal(conflict.doc.programs[1].selected_day, 3);
+  });
+  check('drive pending: only auth and network failures enter read-only', () => {
+    assert.equal(driveFailureReason(Object.assign(new Error('expired'), { driveAuth: true })), 'auth');
+    assert.equal(driveFailureReason(new TypeError('Failed to fetch')), 'offline');
+    assert.equal(driveFailureReason(new Error('Drive request failed (500)')), null);
+    assert.equal(driveFailureReason(Object.assign(new Error('denied'), { authFailure: true })), null);
   });
   delete globalThis.localStorage;
 }

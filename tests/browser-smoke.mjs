@@ -510,10 +510,12 @@ try {
     () => (document.querySelector('#mode-badge')?.textContent || '').includes('Google Drive'),
     { timeout: 15000 }).catch(() => {});
   raceFake.failNextRequest(); // the next save's fetch 401s and clears the token
-  for (let i = 0; i < 4 && !(await racePage.evaluate(() => !!window.__heldCallback)); i++) {
-    await racePage.click('.programs-add');
-    await racePage.waitForTimeout(3000);
-  }
+  await racePage.click('.programs-add');
+  await racePage.waitForFunction(() => !document.querySelector('#drive-error')?.hidden, { timeout: 10000 }).catch(() => {});
+  check('drive: a mid-session 401 enters read-only in place',
+    ((await racePage.locator('#drive-error-detail').textContent()) || '').includes('session expired'));
+  await racePage.click('[data-action="retry-drive"]'); // starts the held silent renewal
+  await racePage.waitForFunction(() => !!window.__heldCallback, { timeout: 10000 }).catch(() => {});
   const raceHeld = await racePage.evaluate(() => !!window.__heldCallback);
   check('drive: the renewal is actually held before the sign-out', raceHeld);
   await racePage.click('[data-action="open-settings"]');
@@ -555,10 +557,10 @@ try {
     () => (document.querySelector('#mode-badge')?.textContent || '').includes('Google Drive'),
     { timeout: 15000 }).catch(() => {});
   wedgeFake.failNextRequest();
-  for (let i = 0; i < 4 && !(await wedgePage.evaluate(() => !!window.__heldCallback)); i++) {
-    await wedgePage.click('.programs-add');
-    await wedgePage.waitForTimeout(3000);
-  }
+  await wedgePage.click('.programs-add');
+  await wedgePage.waitForFunction(() => !document.querySelector('#drive-error')?.hidden, { timeout: 10000 }).catch(() => {});
+  await wedgePage.click('[data-action="retry-drive"]');
+  await wedgePage.waitForFunction(() => !!window.__heldCallback, { timeout: 10000 }).catch(() => {});
   const wedgeHeld = await wedgePage.evaluate(() => !!window.__heldCallback);
   check('drive: the never-release renewal is actually held', wedgeHeld);
   await wedgePage.click('[data-action="open-settings"]');
@@ -664,6 +666,17 @@ try {
       try { return JSON.parse(localStorage.getItem('practiae:drive-mirror')).doc.programs.length >= 1; }
       catch { return false; }
     }));
+  await offPage.click('.programs-add');
+  await offPage.waitForFunction(() => {
+    try { return JSON.parse(localStorage.getItem('practiae:drive-mirror')).doc.programs.length === 2; } catch { return false; }
+  }, { timeout: 15000 }).catch(() => {});
+  await offPage.locator('#program-list .program-item').first().click();
+  await offPage.waitForFunction(() => {
+    try {
+      const doc = JSON.parse(localStorage.getItem('practiae:drive-mirror')).doc;
+      return doc.current_program_id === doc.programs[0].id;
+    } catch { return false; }
+  }, { timeout: 15000 }).catch(() => {});
   const mirrorBefore = await offPage.evaluate(() => localStorage.getItem('practiae:drive-mirror'));
   await offPage.route('https://www.googleapis.com/**', (route) => route.abort('internetdisconnected'));
   await offPage.reload({ waitUntil: 'networkidle' });
@@ -671,13 +684,20 @@ try {
   check('offline: reload boots from the mirror with the offline banner',
     (await offPage.locator('#pieces-body tr').count()) > 0 &&
     (await offPage.locator('#drive-error').isVisible()) &&
-    ((await offPage.locator('#drive-error-detail').textContent()) || '').includes('offline'));
+    ((await offPage.locator('#drive-error-detail').textContent()) || '').includes('offline') &&
+    ((await offPage.locator('#drive-error-detail').textContent()) || '').includes('Last synced'));
+  await offPage.locator('#program-list .program-item').nth(1).click();
+  check('offline: program switching still browses the cached document',
+    (await offPage.locator('#program-list .program-item.active').textContent() || '').includes('Program 2') &&
+    (await offPage.locator('#pieces-body tr[data-piece-id]').count()) === 0 &&
+    (await offPage.locator('#program-title').textContent()) === 'Program 2');
+  await offPage.locator('#program-list .program-item').first().click();
   await offPage.click('.programs-add');
   // The mirror's savedAt may legitimately move (the exit flush
   // re-mirrors the identical document on reload) — the document
   // itself is what must not change.
   check('offline: edits are refused read-only (no new program, mirror doc untouched)',
-    (await offPage.locator('#program-list .program-item').count()) === 1 &&
+    (await offPage.locator('#program-list .program-item').count()) === 2 &&
     (await offPage.evaluate((before) => {
       try {
         return JSON.stringify(JSON.parse(localStorage.getItem('practiae:drive-mirror')).doc)
@@ -699,7 +719,7 @@ try {
   });
   await offPage.waitForTimeout(400);
   check('offline: JSON import is refused read-only',
-    (await offPage.locator('#program-list .program-item').count()) === 1 &&
+    (await offPage.locator('#program-list .program-item').count()) === 2 &&
     !((await offPage.locator('#program-list').textContent()) || '').includes('Imported Offline'));
   await offPage.unroute('https://www.googleapis.com/**');
   await offFake.install(offPage);
@@ -710,13 +730,75 @@ try {
     (await offPage.locator('#drive-error').isHidden()));
   await offPage.click('.programs-add');
   check('offline: editing works again after recovery',
-    (await offPage.locator('#program-list .program-item').count()) === 2);
+    (await offPage.locator('#program-list .program-item').count()) === 3);
   await offPage.click('[data-action="open-settings"]');
   await offPage.click('[data-action="sign-out-drive"]');
   check('offline: sign-out clears the mirror',
     (await offPage.evaluate(() => localStorage.getItem('practiae:drive-mirror'))) === null &&
     ((await offPage.locator('#mode-badge').textContent()) || '').includes('Local'));
   await offPage.close();
+
+  // Mid-session network loss: the edit that failed to save stays
+  // visible and pending, further editing stops in place, a reload
+  // still shows it, and the online event syncs it without a Retry.
+  const midFake = makeFakeDrive();
+  const midPage = await browser.newPage();
+  await midFake.install(midPage);
+  await midPage.goto(`${ROOT}app.html?drive=1`, { waitUntil: 'networkidle' });
+  await midPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await midPage.waitForFunction(() => !!localStorage.getItem('practiae:drive-mirror'), { timeout: 20000 }).catch(() => {});
+  await midPage.route('https://www.googleapis.com/**', (route) => route.abort('internetdisconnected'));
+  await midPage.click('[data-action="add-piece"]');
+  await midPage.waitForFunction(() => !document.querySelector('#drive-error')?.hidden, { timeout: 15000 }).catch(() => {});
+  await midPage.click('[data-action="add-piece"]');
+  check('offline: network loss mid-session stops editing and keeps the failed change',
+    (await midPage.locator('#pieces-body tr').count()) === 99 &&
+    ((await midPage.locator('#drive-error-detail').textContent()) || '').includes('unsaved change is kept') &&
+    await midPage.evaluate(() => !!localStorage.getItem('practiae:drive-pending')));
+  await midPage.reload({ waitUntil: 'networkidle' });
+  await midPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  check('offline: the pending change survives an offline reload',
+    (await midPage.locator('#pieces-body tr').count()) === 99 &&
+    (await midPage.locator('#drive-error').isVisible()));
+  await midPage.unroute('https://www.googleapis.com/**');
+  await midFake.install(midPage);
+  await midPage.evaluate(() => window.dispatchEvent(new Event('online')));
+  await midPage.waitForFunction(
+    () => document.querySelector('#drive-error')?.hidden === true
+      && !localStorage.getItem('practiae:drive-pending'),
+    { timeout: 15000 }).catch(() => {});
+  check('offline: coming back online syncs the pending change to Drive',
+    (await midPage.locator('#drive-error').isHidden()) &&
+    midFake.byName('pieces.json')[0]?.body?.pieces?.length === 99);
+  await midPage.close();
+
+  // Mid-session auth loss: a 401 on save enters read-only in place,
+  // and Retry's full-page sign-in redirect does not lose the pending
+  // edit — the returning page merges and saves it during boot.
+  const authFake = makeFakeDrive();
+  const authPage = await browser.newPage();
+  await authFake.install(authPage);
+  await authPage.goto(`${ROOT}app.html?drive=1`, { waitUntil: 'networkidle' });
+  await authPage.waitForSelector('#pieces-body tr', { timeout: 15000 });
+  await authPage.waitForFunction(() => !!localStorage.getItem('practiae:drive-mirror'), { timeout: 20000 }).catch(() => {});
+  authFake.failNextRequest();
+  await authPage.click('[data-action="add-piece"]');
+  await authPage.waitForFunction(() => !document.querySelector('#drive-error')?.hidden, { timeout: 15000 }).catch(() => {});
+  await authPage.click('[data-action="add-piece"]');
+  check('drive: auth loss mid-session stops editing and keeps the failed change',
+    (await authPage.locator('#pieces-body tr').count()) === 99 &&
+    ((await authPage.locator('#drive-error-detail').textContent()) || '').includes('session expired') &&
+    await authPage.evaluate(() => !!localStorage.getItem('practiae:drive-pending')));
+  await authPage.click('[data-action="retry-drive"]');
+  await authPage.waitForFunction(
+    () => document.querySelectorAll('#pieces-body tr').length === 99
+      && document.querySelector('#drive-error')?.hidden === true
+      && !localStorage.getItem('practiae:drive-pending'),
+    { timeout: 20000 }).catch(() => {});
+  check('drive: the pending change survives the sign-in redirect and syncs',
+    (await authPage.locator('#pieces-body tr').count()) === 99 &&
+    authFake.byName('pieces.json')[0]?.body?.pieces?.length === 99);
+  await authPage.close();
 
   // Boot window: the static buttons are clickable while the document is
   // still loading (in Drive mode that window spans the sign-in round
