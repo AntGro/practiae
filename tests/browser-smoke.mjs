@@ -47,13 +47,43 @@ try {
     (await welcome.locator('.choice-card[href="app.html?mode=local"]').count()) === 1);
   check('welcome: three mode choices (demo, Drive, local)',
     (await welcome.locator('.choice-card').count()) === 3);
-  await welcome.waitForSelector('.welcome-stat-card', { timeout: 10000 });
-  check('welcome: 4 live stat cards', (await welcome.locator('.welcome-stat-card').count()) === 4);
-  check('welcome: tag chart rendered from the seed program',
-    (await welcome.locator('#welcome-chart .tag-dist-col').count()) === 16);
-  check('welcome: legend lists all 27 tags with cycle totals, largest first',
-    (await welcome.locator('#welcome-chart .legend-item').count()) === 27 &&
-    (await welcome.locator('#welcome-chart .legend-item').first().textContent())?.includes('Chap. V.'));
+  await welcome.waitForSelector('.example-day', { timeout: 10000 });
+  check('welcome: three switchable example programs',
+    (await welcome.locator('[data-example]').count()) === 3);
+  check('welcome: the example is a seven-day week with a tag chart',
+    (await welcome.locator('.example-day').count()) === 7 &&
+    (await welcome.locator('#welcome-chart .tag-dist-col').count()) === 7 &&
+    (await welcome.locator('#welcome-chart .legend-item').count()) === 4);
+  // The preview must show the builder's flexibility, not the demo seed:
+  // days differ, fixed days stay fixed, and both group kinds hold. The
+  // generator is random, so these assert the constraints, never a layout.
+  const exampleDays = () => welcome.evaluate(() =>
+    [...document.querySelectorAll('.example-day')].map((d) =>
+      [...d.querySelectorAll('li > span:first-of-type')].map((x) => x.textContent.trim())));
+  let week = await exampleDays();
+  check('welcome: no two days hold the same things',
+    new Set(week.map((d) => d.join('|'))).size === 7);
+  check('welcome music: lesson fixed to Thursday, run-through to Sunday',
+    week[3].includes('Lesson') && week[6].includes('Full run-through') &&
+    week.filter((d) => d.includes('Lesson')).length === 1);
+  check('welcome music: nocturne and sonata never share a day, sight-reading brings ear training',
+    week.every((d) => !(d.includes('Chopin nocturne') && d.some((x) => x.startsWith('Sonata')))) &&
+    week.every((d) => d.includes('Sight-reading') === d.includes('Ear training')));
+  await welcome.click('[data-example="training"]');
+  week = await exampleDays();
+  check('welcome training: squats Monday and Thursday, long run Sunday, intervals elsewhere',
+    week[0].includes('Squats') && week[3].includes('Squats') && week[6].includes('Long run') &&
+    !week[6].includes('Intervals') &&
+    week.every((d) => d.includes('Running drills') === d.includes('Intervals')));
+  await welcome.click('[data-example="cooking"]');
+  await welcome.click('[data-example-again]');
+  week = await exampleDays();
+  check('welcome cooking, regenerated: knife Tuesday and Thursday, sourdough Saturday',
+    week[1].includes('Knife skills') && week[3].includes('Knife skills') &&
+    week[5].includes('Sourdough') &&
+    week.every((d) => !(d.includes('Braise') && d.some((x) => x.startsWith('Roast')))));
+  check('welcome: no Cahier chapters in the illustration',
+    !(await welcome.locator('#welcome-chart').textContent())?.includes('Chap.'));
   check('welcome: tall chart segments show their value inside',
     (await welcome.locator('#welcome-chart .tag-dist-segment-value').count()) > 0);
   check('welcome: no emoji in the page', !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(await welcome.content()));
