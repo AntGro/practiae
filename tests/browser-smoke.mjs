@@ -412,7 +412,7 @@ try {
     (await tagPage.locator('#footer-backend').textContent()) === 'This browser' &&
     /^v\d+\.\d+\.\d+$/.test((await tagPage.locator('#footer-version').textContent()).trim()) &&
     (await tagPage.locator('#footer-schema').textContent()).includes('2.1.0') &&
-    (await tagPage.locator('.brand-logo').getAttribute('href')) === 'app');
+    (await tagPage.locator('.brand-logo').getAttribute('href')) === './');
   check('tags: filter panel collapsed by default', await tagPage.locator('#filter-tags').isHidden());
   await tagPage.click('[data-action="toggle-filter-tags"]');
   check('tags: toggle expands the filter panel', await tagPage.locator('#filter-tags').isVisible());
@@ -886,8 +886,8 @@ try {
   check('badge says Demo, no sign-in', (await page.textContent('#mode-badge'))?.includes('Demo'));
   check('header has no mode-switch buttons (mode is chosen on the welcome page)',
     (await page.locator('#mode-local, #mode-drive').count()) === 0);
-  check('header logo links to the app page',
-    (await page.locator('.brand-logo[href="app"]').count()) === 1);
+  check('header logo links to the hero page',
+    (await page.locator('.brand-logo[href="./"]').count()) === 1);
   check('settings is a gear button in the sidebar',
     (await page.locator('.settings-gear[data-action="open-settings"]').count()) === 1);
   check('demo: no Drive connect button (the demo has no Drive)',

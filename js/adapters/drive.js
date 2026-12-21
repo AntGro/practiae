@@ -947,7 +947,7 @@ export function createDriveAdapter(clientId, onStatus, onRemoteChange, onReadOnl
     },
 
     async save(doc) {
-      if (readOnly) { onStatus?.({ state: 'error', detail: readOnlyText() }); return; }
+      if (readOnly) { onStatus?.({ state: 'readonly' }); return; }
       scheduleSave(doc);
     },
     async flush(doc, interactive = true) {
