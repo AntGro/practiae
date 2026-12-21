@@ -77,6 +77,9 @@ function setStatus(state, detail = '') {
     let text;
     if (state === 'saving') { icon = 'loader-circle'; text = t('statusSaving'); }
     else if (state === 'error') { icon = 'circle-alert'; text = t('saveFailed', { detail }); }
+    // Read-only is a state, not a failed save: the banner carries the
+    // explanation, the badge just names the state.
+    else if (state === 'readonly') { icon = 'circle-alert'; text = t('readOnlyBadge'); }
     else {
       icon = 'check';
       text = detail || t('statusSaved');
@@ -86,7 +89,7 @@ function setStatus(state, detail = '') {
       if (drive) text += ` · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     }
     el.innerHTML = `${icon ? lucideIcon(icon, 14) : ''}<span>${esc(text)}</span>`;
-    el.dataset.state = state;
+    el.dataset.state = state === 'readonly' ? 'error' : state;
     el.classList.remove('save-flash');
     if (state === 'saved' && drive) { void el.offsetWidth; el.classList.add('save-flash'); }
   }
@@ -117,7 +120,7 @@ function readOnlyMessage(source = adapter) {
   return parts.join(' ');
 }
 function editRefused() {
-  if (adapter?.readOnly) { setStatus('error', readOnlyMessage()); return true; }
+  if (adapter?.readOnly) { showDriveError(readOnlyMessage()); setStatus('readonly'); return true; }
   return false;
 }
 function mutate(fn) {
@@ -175,7 +178,7 @@ function makeDriveAdapter() {
       if (readOnly) {
         const message = readOnlyMessage(drive);
         showDriveError(message);
-        setStatus('error', message);
+        setStatus('readonly');
       } else hideDriveError();
     });
   return drive;
@@ -1146,7 +1149,7 @@ async function switchMode(next) {
   }
   syncModeLabel();
   render();
-  if (adapter?.readOnly) { showDriveError(readOnlyMessage()); setStatus('error', readOnlyMessage()); }
+  if (adapter?.readOnly) { showDriveError(readOnlyMessage()); setStatus('readonly'); }
 }
 
 function syncModeLabel() {
@@ -1566,7 +1569,7 @@ async function boot() {
   applyFilterTagsCollapsed();
   setStatus('saved', DEMO ? t('statusDemo') : mode === 'drive' ? t('statusLoadedFromDrive') : t('statusSavedLocally'));
   render();
-  if (adapter?.readOnly) { showDriveError(readOnlyMessage()); setStatus('error', readOnlyMessage()); }
+  if (adapter?.readOnly) { showDriveError(readOnlyMessage()); setStatus('readonly'); }
 }
 // Exit policy (as in DeLaClaw): a change made just before the tab is
 // hidden or closed must not die inside the Drive save debounce —
