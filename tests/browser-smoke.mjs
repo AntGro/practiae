@@ -85,17 +85,26 @@ try {
     week.every((d) => d.includes('Sight-reading') === d.includes('Ear training')));
   await welcome.click('[data-example="training"]');
   week = await exampleDays();
-  check('welcome training: squats Monday and Thursday, long run Sunday, intervals elsewhere',
-    week[0].includes('Squats') && week[3].includes('Squats') && week[6].includes('Long run') &&
-    !week[6].includes('Intervals') &&
-    week.every((d) => d.includes('Running drills') === d.includes('Intervals')));
+  check('welcome gym: whole sessions, never stacked, bike on Sunday',
+    week[6].includes('Zone 2 bike') &&
+    week.every((d) => d.includes('Bench press') === d.includes('Barbell row')) &&
+    week.every((d) => d.includes('Squat') === d.includes('Calves')) &&
+    week.every((d) => !(d.includes('Bench press') && d.includes('Squat'))) &&
+    week.filter((d) => d.includes('Bench press')).length === 2 &&
+    week.filter((d) => d.includes('Squat')).length === 2 &&
+    week.filter((d) => d.includes('Walk & mobility')).length === 2);
   await welcome.click('[data-example="cooking"]');
   await welcome.click('[data-example-again]');
   week = await exampleDays();
-  check('welcome cooking, regenerated: knife Tuesday and Thursday, sourdough Saturday',
-    week[1].includes('Knife skills') && week[3].includes('Knife skills') &&
-    week[5].includes('Sourdough') &&
-    week.every((d) => !(d.includes('Braise') && d.some((x) => x.startsWith('Roast')))));
+  check('welcome cooking, regenerated: a fortnight of dinners, one a day',
+    week.length === 14 &&
+    (await welcome.locator('#welcome-chart .tag-dist-col').count()) === 14 &&
+    week[4].includes('Homemade pizza') && week[11].includes('Homemade pizza') &&
+    week[5].includes('Lasagne') && week[6].includes('Roast chicken') &&
+    week[13].includes('Beef bourguignon') &&
+    week.every((d, i) => [0, 1, 2, 3, 7, 8, 9, 10].includes(i) ? d.length === 1 : true) &&
+    new Set(week.flat().filter((x) => x !== 'Homemade pizza' &&
+      !['Weekly shop', 'Sourdough', 'Prep weekday lunches'].includes(x))).size === 12);
   check('welcome: no Cahier chapters in the illustration',
     !(await welcome.locator('#welcome-chart').textContent())?.includes('Chap.'));
   check('welcome: tall chart segments show their value inside',
