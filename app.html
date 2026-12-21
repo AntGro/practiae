@@ -84,12 +84,10 @@
       <button class="view-toggle-btn" role="tab" aria-selected="false" data-action="switch-view" data-view="routine" data-i18n="routineView">Routine</button>
     </div>
     <div id="pieces-view">
-    <div class="program-settings row">
-      <label id="num-days-wrap"><span data-i18n="daysInCycle">Days in cycle</span> <input id="num-days" type="number" min="1" max="31" value="8"></label>
-      <label class="grow" id="day-names-wrap"><span data-i18n="dayNames">Day names (comma-separated)</span> <input id="day-names" type="text"></label>
-      <label><span data-i18n="scheduleBy">Schedule by</span> <select id="schedule-mode"><option value="frequency" data-i18n="freqOption">Frequency</option><option value="gap" data-i18n="gapOption">Gap</option></select></label>
-      <label id="session-minutes-wrap" hidden><span data-i18n="sessionMin">Session (min)</span> <input id="session-minutes" type="number" min="5" max="480" step="5" value="60"></label>
-    </div>
+    <button type="button" class="program-settings-summary" data-action="open-program-settings">
+      <span id="program-settings-text"></span>
+      <span class="program-settings-icon" data-icon="sliders-horizontal" data-size="17"></span>
+    </button>
 
     <div class="row filters">
       <input type="search" id="search-pieces" placeholder="Search pieces…" data-i18n-placeholder="searchPlaceholder" aria-label="Search pieces">
@@ -98,7 +96,6 @@
       <button class="btn small" data-action="toggle-filter-tags" aria-expanded="false"><span data-icon="chevron-right" data-size="14"></span><span data-i18n="tagsToggle">Tags</span><span id="filter-tags-count"></span></button>
       <span id="filter-tags" class="filter-tags" hidden></span>
       <button class="btn small" data-action="add-piece" data-i18n="addPiece">Add piece</button>
-      <label id="balance-by-wrap"><span data-i18n="balanceBy">Balance by</span> <select id="balance-by"><option value="pieces" data-i18n="balancePieces">Pieces</option><option value="duration" data-i18n="balanceDuration">Duration</option></select></label>
       <button class="btn primary" data-action="generate" data-i18n="generateRoutine">Generate routine</button>
       <button class="btn" data-action="goto-routine"><span data-icon="arrow-down" data-size="14"></span><span data-i18n="gotoRoutine">Go to routine</span></button>
     </div>
@@ -149,6 +146,12 @@
 </footer>
   <div class="mobile-bar"><span id="mobile-pieces-per-day" class="muted small"></span>
     <button class="btn primary" data-action="generate" data-i18n="generateRoutine">Generate routine</button></div>
+
+<dialog id="program-settings-dialog">
+  <h3 data-i18n="programSettings">Program settings</h3>
+  <div id="program-settings-body"></div>
+  <div class="row program-settings-foot"><button class="btn primary" data-action="close-dialog" data-i18n="doneBtn">Done</button></div>
+</dialog>
 
 <dialog id="days-dialog">
   <h3 id="days-dialog-title" data-i18n="daysDialogTitle">Days</h3>

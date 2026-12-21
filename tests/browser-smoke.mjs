@@ -15,6 +15,20 @@ const check = (name, ok, extra = '') => {
   if (!ok) failures.push(name);
 };
 
+// Program settings live in a dialog behind the summary row.
+const openSettings = async (page) => {
+  await page.click('[data-action="open-program-settings"]');
+  await page.waitForSelector('#program-settings-dialog[open]');
+};
+const closeSettings = async (page) =>
+  page.locator('#program-settings-dialog [data-action="close-dialog"]').click();
+const setCycleDays = async (page, n) => {
+  await openSettings(page);
+  await page.locator('#num-days').fill(String(n));
+  await page.locator('#num-days').blur();
+  await closeSettings(page);
+};
+
 const browser = await chromium.launch();
 try {
   // ---- Welcome page (site root) ----
@@ -897,22 +911,19 @@ try {
   // step like 100/3 makes Chromium clamp the slider's max to 66.67%).
   const firstStep = await page.locator('[data-piece-slider]').first().getAttribute('step');
   check('slider step is 1 (grid snaps in JS)', firstStep === '1', `got ${firstStep}`);
-  await page.locator('#num-days').fill('16');
-  await page.locator('#num-days').blur();
+  await setCycleDays(page, '16');
   await page.waitForTimeout(200);
   const label16 = await page.locator('.perc-val').first().textContent();
   check('changing num-days re-labels in days (50% of 16 = 8 days)', label16?.trim() === '8 days', `got ${label16}`);
   // Regression: at 3 days the slider must still reach 100% (3 days), not
   // stop at 66.67% the way the fractional native step made it.
-  await page.locator('#num-days').fill('3');
-  await page.locator('#num-days').blur();
+  await setCycleDays(page, '3');
   await page.waitForTimeout(200);
   await page.locator('[data-piece-slider]').first().fill('100');
   await page.waitForTimeout(200);
   check('slider reaches 100% at 3 days',
     (await page.locator('.perc-val').first().textContent())?.trim() === '3 days');
-  await page.locator('#num-days').fill('8');
-  await page.locator('#num-days').blur();
+  await setCycleDays(page, '8');
   await page.waitForTimeout(200);
   // Fixed days drive the frequency: saving four days moves the slider
   // from 8 to 4, shrinking the cycle derives it from the days still in
@@ -929,13 +940,11 @@ try {
     (await page.locator('#pieces-body .perc-val').first().textContent())?.trim() === '4 days' &&
     (await page.locator('.piece-card .perc-val').first().textContent())?.trim() === '4 / 8' &&
     (await page.locator('#pieces-body [data-action="edit-days"]').first().textContent())?.trim() === 'Days 1, 2, 3, 8');
-  await page.locator('#num-days').fill('4');
-  await page.locator('#num-days').blur();
+  await setCycleDays(page, '4');
   check('shrinking the cycle re-derives fixed-day frequency and label',
     (await page.locator('#pieces-body .perc-val').first().textContent())?.trim() === '3 days' &&
     (await page.locator('#pieces-body [data-action="edit-days"]').first().textContent())?.trim() === 'Days 1, 2, 3');
-  await page.locator('#num-days').fill('8');
-  await page.locator('#num-days').blur();
+  await setCycleDays(page, '8');
   await page.locator('[data-piece-slider]').first().fill('50');
   check('moving the slider deactivates fixed days',
     (await page.locator('#pieces-body .perc-val').first().textContent())?.trim() === '4 days' &&
@@ -951,8 +960,8 @@ try {
 
   // Generate (desktop button in the filters row; the sticky mobile bar
   // has a second one, hidden on desktop).
-  check('balance-by select defaults to Pieces',
-    (await page.locator('#balance-by').inputValue()) === 'pieces');
+  check('settings summary defaults to Balance: Pieces',
+    (await page.locator('#program-settings-text').textContent())?.includes('Balance: Pieces'));
   await page.click('.filters [data-action="generate"]');
   await page.waitForSelector('.routine-table', { timeout: 10000 });
   const cols = await page.locator('.routine-table thead th').count();
@@ -1022,15 +1031,16 @@ try {
     (await page.locator('#routine-mobile .day-list li.done').count()) === 0);
   // A 16-day cycle overflows the chip strip: stepping to the last day
   // with the next arrow must scroll its chip into view.
-  await page.locator('#num-days').fill('16');
-  await page.locator('#num-days').blur();
+  await setCycleDays(page, '16');
   await page.click('.filters [data-action="generate"]');
-  await page.waitForSelector('#routine-mobile .day-chip', { timeout: 10000 });
+  // Generate yields a frame (so the button paints) before its search,
+  // so wait for the new cycle's chips rather than the old routine's.
+  await page.waitForFunction(() => document.querySelectorAll('#routine-mobile .day-chip').length === 16, null, { timeout: 10000 });
   check('desktop: 16-day cycle renders 16 chips',
     (await page.locator('#routine-mobile .day-chip').count()) === 16);
   for (let i = 0; i < 15; i++) { await page.locator('#routine-mobile .day-nav > .btn').nth(1).click(); await page.waitForTimeout(60); }
-  check('desktop: next arrow reaches Jour 16',
-    (await page.locator('#routine-mobile .day-chip.active').textContent()) === 'Jour 16');
+  check('desktop: next arrow reaches Day 16',
+    (await page.locator('#routine-mobile .day-chip.active').textContent()) === 'Day 16');
   check('desktop: the active chip is scrolled into view in the strip',
     await page.evaluate(() => {
       const strip = document.querySelector('#routine-mobile .day-chips');
@@ -1042,17 +1052,18 @@ try {
     }));
   // Restore the 8-day cycle the following checks are built on. (Still
   // in day view here, so the table is attached but hidden.)
-  await page.locator('#num-days').fill('8');
-  await page.locator('#num-days').blur();
+  await setCycleDays(page, '8');
   await page.click('.filters [data-action="generate"]');
-  await page.waitForSelector('.routine-table', { state: 'attached', timeout: 10000 });
+  await page.waitForFunction(() => document.querySelectorAll('.routine-table thead th').length === 9, null, { timeout: 10000 });
   await page.click('.routine-view-btn[data-view="table"]');
   await page.waitForSelector('.routine-table', { timeout: 5000 });
   check('desktop: switching back restores the table',
     (await page.locator('#routine-box').isVisible()) && !(await page.locator('#routine-mobile').isVisible()));
   // Balance-by Duration: switching the setting and regenerating still
   // produces a routine (the optimizer's duration mode runs in-page).
-  await page.selectOption('#balance-by', 'duration');
+  await openSettings(page);
+  await page.click('[data-action="set-balance-by"][data-value="duration"]');
+  await closeSettings(page);
   await page.click('.filters [data-action="generate"]');
   await page.waitForSelector('.routine-table', { timeout: 10000 });
   check('regenerate with Balance by Duration keeps the routine table',
@@ -1068,14 +1079,16 @@ try {
   check('copy routine is TSV with one column per day',
     copiedLines.length === 99 &&
     copiedLines.every((l) => l.split('\t').length === 9) &&
-    copiedLines[0].split('\t').slice(1).join('|') === 'Jour 1|Jour 2|Jour 3|Jour 4|Jour 5|Jour 6|Jour 7|Jour 8' &&
+    copiedLines[0].split('\t').slice(1).join('|') === 'Jour 1|Jour 2|Jour 3|Day 4|Day 5|Day 6|Day 7|Day 8' &&
     copiedLines[1].split('\t')[0] === '1.');
   check('balance-by setting persists across reload',
     await page.reload().then(async () => {
       await page.waitForSelector('.routine-table', { timeout: 10000 });
-      return (await page.locator('#balance-by').inputValue()) === 'duration';
+      return (await page.locator('#program-settings-text').textContent())?.includes('Balance: Duration');
     }));
-  await page.selectOption('#balance-by', 'pieces');
+  await openSettings(page);
+  await page.click('[data-action="set-balance-by"][data-value="pieces"]');
+  await closeSettings(page);
   // Routine cell highlighting (Flask feature): hover highlights the
   // same piece across all days; click pins it; Esc clears it.
   const firstCell = page.locator('.routine-table td[data-piece]').first();
@@ -1217,16 +1230,33 @@ try {
     (await page.locator('.piece-card .card-tags').first().textContent())?.includes('Add tags'));
   // 2. Typing in #day-names then clicking a button must not swallow the
   //    click (blur fired `change` -> full render -> button replaced).
-  await page.locator('#day-names').fill('Mon, Tue, Wed, Thu, Fri, Sat, Sun, Mon');
-  await page.locator('#day-names').dispatchEvent('change');
+  await openSettings(page);
+  check('day names are one numbered field per day',
+    (await page.locator('[data-day-name]').count()) === 8);
+  await page.click('[data-action="day-name-preset"][data-preset="weekdays"]');
+  check('weekday preset starts Monday and numbers the second week',
+    (await page.locator('[data-day-name="0"]').inputValue()) === 'Mon' &&
+    (await page.locator('[data-day-name="7"]').inputValue()) === 'Mon 2');
+  await page.locator('[data-day-name="2"]').fill('');
+  await page.locator('[data-day-name="2"]').dispatchEvent('change');
+  check('an emptied day name falls back in place, later names do not shift',
+    (await page.locator('[data-day-name="2"]').inputValue()) === 'Day 3' &&
+    (await page.locator('[data-day-name="3"]').inputValue()) === 'Thu');
+  await closeSettings(page);
   await page.click('[data-action="generate"]');
   await page.waitForSelector('.routine-table', { timeout: 5000 });
   check('day-names edit then Generate click is not swallowed',
     (await page.locator('.routine-table').count()) === 1);
   // 3. num-days 0 clamps to 1, not to the 8 default.
+  await openSettings(page);
   await page.locator('#num-days').fill('0');
   await page.locator('#num-days').dispatchEvent('change');
   check('num-days 0 -> 1', (await page.locator('#num-days').inputValue()) === '1');
+  await page.click('[data-action="cycle-step"][data-delta="1"]');
+  check('cycle stepper resizes the day-name grid',
+    (await page.locator('#num-days').inputValue()) === '2' &&
+    (await page.locator('[data-day-name]').count()) === 2);
+  await closeSettings(page);
   // 4. Dialog Close buttons work (inline onclick was blocked by the CSP).
   await page.click('[data-action="open-settings"]');
   await page.waitForSelector('#settings-dialog[open]');
@@ -1416,14 +1446,16 @@ try {
   // ---- Gap mode: schedule by target gap, session from the play log ----
   await mob.locator('[data-action="switch-view"][data-view="pieces"]').click();
   await mob.waitForTimeout(200);
-  await mob.locator('#schedule-mode').selectOption('gap');
+  await openSettings(mob);
+  await mob.click('[data-action="set-schedule-mode"][data-value="gap"]');
   await mob.waitForTimeout(300);
   check('gap: switching modes shows gap inputs and hides the cycle settings',
     (await mob.locator('.piece-card [data-piece-gap]').first().isVisible()) &&
-    (await mob.locator('#num-days-wrap').isHidden()) &&
-    (await mob.locator('#session-minutes-wrap').isVisible()) &&
+    (await mob.locator('#num-days').count()) === 0 &&
+    (await mob.locator('#session-minutes').isVisible()) &&
     (await mob.locator('#freq-header').textContent()) === 'Gap' &&
     (await mob.locator('.mobile-bar [data-action="generate"]').textContent()) === "Generate today's session");
+  await closeSettings(mob);
   // The first piece gets a 6-day gap (every 7 days); the rest stay daily.
   await mob.locator('.piece-card [data-piece-gap]').first().fill('6');
   await mob.locator('.piece-card [data-piece-gap]').first().blur();
@@ -1433,8 +1465,10 @@ try {
     (await mob.locator('.piece-card .gap-val').first().textContent())?.includes('never played'));
   // 120 min fits the whole program (~101 min of durations) — the point is
   // a fresh gap program sessions everything that is due today.
+  await openSettings(mob);
   await mob.locator('#session-minutes').fill('120');
   await mob.locator('#session-minutes').blur();
+  await closeSettings(mob);
   await mob.waitForTimeout(200);
   await mob.click('.mobile-bar [data-action="generate"]');
   await mob.waitForTimeout(400);

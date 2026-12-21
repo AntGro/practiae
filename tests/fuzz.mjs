@@ -157,6 +157,19 @@ function visibleCount(pieces, { search, hideZero, filterTags }) {
 // The Generate button exists twice (desktop + sticky mobile bar);
 // the visible one depends on the viewport.
 const genBtn = (page) => page.locator('[data-action="generate"]').nth(MOBILE ? 1 : 0);
+// Program settings live in a dialog behind the summary row.
+const inSettings = async (page, fn) => {
+  await page.click('[data-action="open-program-settings"]');
+  await page.waitForSelector('#program-settings-dialog[open]');
+  await fn();
+  await page.locator('#program-settings-dialog [data-action="close-dialog"]').click();
+};
+const fillDayNames = (page, names) => page.evaluate((ns) => {
+  document.querySelectorAll('[data-day-name]').forEach((el, i) => {
+    el.value = ns[i];
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}, names);
 // A piece's row: a <tr> on desktop, a .piece-card on mobile. Both carry
 // the same data-field / data-action attributes, so one selector works.
 const rowPrefix = (id) => MOBILE ? `.piece-card[data-piece-id="${id}"]`
@@ -263,7 +276,7 @@ const ACTIONS = [
   { id: 'switch-mode', when: (s) => piecesView(s),
     async run(page, snap) {
       const other = snap.mode === 'gap' ? 'frequency' : 'gap';
-      await page.locator('#schedule-mode').selectOption(other);
+      await inSettings(page, () => page.click(`[data-action="set-schedule-mode"][data-value="${other}"]`));
       return { predict: `mode -> ${other}, routine cleared`,
         verify: (b, a) => a.mode !== other ? `mode is ${a.mode}, expected ${other}`
           : a.routine ? 'routine survived the mode switch' : null };
@@ -408,11 +421,11 @@ const ACTIONS = [
     async run(page, snap) {
       const raw = pick([1, 3, 8, 14, 31, 0, 99]);
       const expected = Math.max(1, Math.min(31, raw));
-      await page.evaluate((v) => {
+      await inSettings(page, () => page.evaluate((v) => {
         const el = document.querySelector('#num-days');
         el.value = String(v);
         el.dispatchEvent(new Event('change', { bubbles: true }));
-      }, raw);
+      }, raw));
       return { predict: `num_days ${raw} -> ${expected} (clamped 1-31)`,
         verify: (b, a) => a.numDays !== expected ? `num_days is ${a.numDays}, expected ${expected}`
           : a.dayNames.length !== expected ? `day_names has ${a.dayNames.length} entries` : null };
@@ -420,8 +433,7 @@ const ACTIONS = [
   { id: 'day-names', when: (s) => s.mode === 'frequency' && piecesView(s),
     async run(page, snap) {
       const names = Array.from({ length: snap.numDays }, (_, i) => `D${i + 1}-${word()}`);
-      await page.locator('#day-names').fill(names.join(', '));
-      await page.locator('#day-names').dispatchEvent('change');
+      await inSettings(page, () => fillDayNames(page, names));
       return { predict: `day names -> ${names[0]}, … (${names.length})`,
         verify: (b, a) => JSON.stringify(a.dayNames) !== JSON.stringify(names) ? `day names are ${JSON.stringify(a.dayNames)}` : null };
     } },
@@ -628,14 +640,13 @@ const ACTIONS = [
         verify: () => download.suggestedFilename() !== expected ? `downloaded "${download.suggestedFilename()}", expected "${expected}"` : null };
     } },
   // Regression for the swallowed-click bug (fuzzer seed 1, step 28):
-  // typing in #day-names then clicking a button used to lose the click,
+  // typing in a day-name field then clicking a button used to lose the click,
   // because the blur fired `change` -> full render -> the button under
   // the cursor was replaced between mousedown and mouseup.
   { id: 'day-names-then-generate', when: (s) => s.mode === 'frequency' && s.pieces > 0 && piecesView(s),
     async run(page, snap) {
       const names = Array.from({ length: snap.numDays }, (_, i) => `D${i + 1}-${word()}`);
-      await page.locator('#day-names').fill(names.join(', '));
-      await page.locator('#day-names').dispatchEvent('change');
+      await inSettings(page, () => fillDayNames(page, names));
       await genBtn(page).click();
       await page.waitForSelector('.routine-table', { state: 'attached', timeout: 5000 });
       return { predict: 'edit day names, then click Generate -> routine generates (click not swallowed)',

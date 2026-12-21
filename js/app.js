@@ -14,7 +14,7 @@ import { generateOptimizedRoutine } from './optimize.js';
 import { createLocalAdapter, DEMO_BASE, clearLocalData } from './adapters/local.js';
 import { createDriveAdapter, getDriveToken, clearDriveToken, clearDriveEmail, clearDriveMirror, clearDrivePending, getStoredDriveEmail, driveRedirectPending } from './adapters/drive.js';
 import { tagChartHTML, tagChartLegendHTML } from './chart.js';
-import { t, getLang, LOCALES, setLang, getTheme, setTheme, applyTheme, applyStaticI18n } from './prefs.js';
+import { t, getLang, LOCALES, setLang, getTheme, setTheme, applyTheme, applyStaticI18n, dayParts } from './prefs.js';
 import { lucideIcon } from './icons.js';
 import { APP_VERSION } from './version.js';
 
@@ -553,30 +553,112 @@ function renderPieces() {
     : t('piecesOf', { a: pieces.length, b: p.pieces.length });
   $('#pieces-count').textContent = pieces.length === p.pieces.length ? '' : t('piecesShown', { a: pieces.length, b: p.pieces.length });
   $('#program-title').textContent = p.name;
-  $('#num-days').value = p.num_days;
-  $('#balance-by').value = p.balance_by || 'pieces';
-  $('#day-names').value = (p.day_names || []).join(', ');
   syncModeUI(p);
   renderFilterTags(p);
 }
 
-// Mode-dependent controls: frequency mode shows the cycle settings
-// (days, day names, Hide 0%, Balance by); gap mode shows the session cap
-// instead. The Generate buttons say what they generate in each mode.
+// Program settings live behind one compact summary row: they're touched
+// a few times per program, and inline they ate most of a phone screen
+// before the first piece. The dialog applies every change live — there
+// is no Save step to forget — and the summary always says what the
+// program currently does.
 function syncModeUI(p) {
   const isGap = p.mode === 'gap';
-  $('#num-days-wrap').hidden = isGap;
-  $('#day-names-wrap').hidden = isGap;
   $('#hide-zero-wrap').hidden = isGap;
-  $('#balance-by-wrap').hidden = isGap;
-  $('#session-minutes-wrap').hidden = !isGap;
-  $('#schedule-mode').value = p.mode;
-  $('#session-minutes').value = p.session_minutes;
   $('#freq-header').textContent = isGap ? t('gapHeader') : t('freqHeader');
   $('#pieces-hint').textContent = isGap ? t('hintGap') : t('hintFrequency');
   $$('[data-action="generate"]').forEach((b) => {
     b.textContent = isGap ? t('generateSession') : t('generateRoutine');
   });
+  $('#program-settings-text').textContent = isGap
+    ? `${t('gapOption')} · ${t('sessionSummaryMin', { m: p.session_minutes })}`
+    : `${t('cycleSummary', { n: p.num_days })} · ${t('freqOption')} · ${t('balanceSummary', { x: t(p.balance_by === 'duration' ? 'balanceDuration' : 'balancePieces') })}`;
+}
+
+function segmented(action, current, options) {
+  return `<span class="segmented" role="group">${options.map(([value, label]) => `
+    <button type="button" class="${value === current ? 'active' : ''}"
+      data-action="${action}" data-value="${value}" aria-pressed="${value === current}">${esc(label)}</button>`).join('')}</span>`;
+}
+
+// The names a preset gives a cycle. Weekdays start on Monday and carry
+// their week number past the first week, so a 16-day cycle doesn't get
+// three columns all called Monday.
+function presetDayNames(kind, n) {
+  if (kind === 'weekdays') {
+    const w = dayParts().weekdays; // Sunday first
+    const mondayFirst = [1, 2, 3, 4, 5, 6, 0].map((d) => w[d]);
+    return Array.from({ length: n }, (_, i) =>
+      i < 7 ? mondayFirst[i] : `${mondayFirst[i % 7]} ${Math.floor(i / 7) + 1}`);
+  }
+  const key = kind === 'short' ? 'dayNameShort' : 'dayFallback';
+  return Array.from({ length: n }, (_, i) => t(key, { n: i + 1 }));
+}
+
+function renderProgramSettings() {
+  const p = prog(); if (!p) return;
+  syncModeUI(p);
+  const schedule = `<div class="setting-row"><span>${esc(t('scheduleBy'))}</span>
+    ${segmented('set-schedule-mode', p.mode, [['frequency', t('freqOption')], ['gap', t('gapOption')]])}</div>`;
+  if (p.mode === 'gap') {
+    $('#program-settings-body').innerHTML = `${schedule}
+      <div class="setting-row"><span>${esc(t('sessionMin'))}</span>
+        <span class="stepper">
+          <button type="button" data-action="session-step" data-delta="-5" aria-label="-5">${lucideIcon('minus', 15)}</button>
+          <input id="session-minutes" type="number" min="5" max="480" step="5" value="${p.session_minutes}">
+          <button type="button" data-action="session-step" data-delta="5" aria-label="+5">${lucideIcon('plus', 15)}</button>
+        </span></div>`;
+    return;
+  }
+  const presets = [
+    ['short', `${t('dayNameShort', { n: 1 })}, ${t('dayNameShort', { n: 2 })}…`],
+    ['full', `${t('dayFallback', { n: 1 })}, ${t('dayFallback', { n: 2 })}…`],
+    ['weekdays', t('dayNameWeekdays')],
+  ].map(([kind, label]) =>
+    `<button type="button" class="btn small" data-action="day-name-preset" data-preset="${kind}">${esc(label)}</button>`).join('');
+  // One numbered field per day: an empty field falls back to its own
+  // default instead of shifting every later name a place left, which is
+  // what the old comma-separated input did with a missing entry.
+  const grid = p.day_names.map((name, i) => `
+    <label class="day-name-field"><span>${i + 1}</span>
+      <input type="text" data-day-name="${i}" value="${esc(name)}"
+        aria-label="${esc(t('dayFallback', { n: i + 1 }))}"></label>`).join('');
+  $('#program-settings-body').innerHTML = `${schedule}
+    <div class="setting-row"><span>${esc(t('daysInCycle'))}</span>
+      <span class="stepper">
+        <button type="button" data-action="cycle-step" data-delta="-1" aria-label="${esc(t('fewerDays'))}">${lucideIcon('minus', 15)}</button>
+        <input id="num-days" type="number" min="1" max="31" value="${p.num_days}">
+        <button type="button" data-action="cycle-step" data-delta="1" aria-label="${esc(t('moreDays'))}">${lucideIcon('plus', 15)}</button>
+      </span></div>
+    <div class="setting-row"><span>${esc(t('balanceBy'))}</span>
+      ${segmented('set-balance-by', p.balance_by || 'pieces', [['pieces', t('balancePieces')], ['duration', t('balanceDuration')]])}</div>
+    <div class="day-names-head"><span>${esc(t('dayNames'))}</span><span class="day-name-presets">${presets}</span></div>
+    <div class="day-names-grid">${grid}</div>`;
+}
+
+// Resize the cycle: names that still fit are kept, free frequencies
+// snap to the new day grid, and fixed frequencies derive from the days
+// still in range. No full render — the dialog and the visible frequency
+// controls sync in place, so a blur-triggered change can't swallow the
+// click that caused it.
+function setCycleDays(raw) {
+  const p = prog(); if (!p) return;
+  const n = clamp(Number.isNaN(raw) ? 8 : raw, 1, 31);
+  mutateNoRender(() => {
+    p.num_days = n;
+    p.day_names = Array.from({ length: n }, (_, i) => p.day_names[i] || t('dayFallback', { n: i + 1 }));
+    p.pieces.forEach((pc) => {
+      if (pc.custom_days?.length) {
+        const kept = pc.custom_days.filter((d) => d < n);
+        setCustomDays(pc, kept, n);
+        if (!kept.length) pc.perc = snapPerc(pc.perc, n);
+      } else {
+        pc.perc = snapPerc(pc.perc, n);
+      }
+    });
+  });
+  syncFreqSliders();
+  renderProgramSettings();
 }
 
 // Update the visible frequency controls in place (slider step, value and
@@ -1258,6 +1340,29 @@ document.addEventListener('click', async (e) => {
       break;
     case 'dismiss-drive-error': hideDriveError(); break;
     case 'open-settings': $('#settings-dialog').showModal(); break;
+    case 'open-program-settings': renderProgramSettings(); $('#program-settings-dialog').showModal(); break;
+    case 'cycle-step': setCycleDays(p.num_days + (+el.dataset.delta || 0)); break;
+    case 'session-step': {
+      const input = $('#session-minutes');
+      if (input) { input.value = String((+input.value || 60) + (+el.dataset.delta || 0)); input.dispatchEvent(new Event('change', { bubbles: true })); }
+      break; }
+    case 'set-schedule-mode': {
+      const next = el.dataset.value === 'gap' ? 'gap' : 'frequency';
+      if (next === p.mode) break;
+      // Switching modes converts every piece (perc <-> gap) and clears
+      // the pinned routine; the play log is kept.
+      mutate(() => { convertMode(p, next); });
+      renderProgramSettings();
+      break; }
+    case 'set-balance-by':
+      // Applies on the next Generate; the existing routine is untouched.
+      mutateNoRender(() => { p.balance_by = el.dataset.value === 'duration' ? 'duration' : 'pieces'; });
+      renderProgramSettings();
+      break;
+    case 'day-name-preset':
+      mutateNoRender(() => { p.day_names = presetDayNames(el.dataset.preset, p.num_days); });
+      renderProgramSettings();
+      break;
     case 'delete-data': await deleteMyData(); break;
     // Dialog Close/Cancel buttons (no inline onclick — those are blocked
     // by the CSP, see the dialogs in app.html).
@@ -1323,18 +1428,11 @@ document.addEventListener('change', (e) => {
   if (tc) { setTagColor(tc.dataset.tagColor, tc.value); return; }
   if (e.target.id === 'hide-zero') { hideZero = e.target.checked; renderPieces(); }
   if (e.target.id === 'tag-dist-mode') { chartMode = e.target.checked ? 'duration' : 'count'; renderRoutine(); }
-  if (e.target.id === 'schedule-mode') {
-    const p = prog();
-    // Switching modes converts every piece (perc <-> gap) and clears the
-    // pinned routine; the play log is kept (see docs/gap-scheduling.md).
-    mutate(() => { convertMode(p, e.target.value === 'gap' ? 'gap' : 'frequency'); });
-    e.target.value = p.mode;
-  }
   if (e.target.id === 'session-minutes') {
     const p = prog();
     mutateNoRender(() => { p.session_minutes = Math.max(5, Math.min(480, Math.round(+e.target.value || 60))); });
     e.target.value = String(p.session_minutes);
-    renderPieces(); // the session cap shows in the pieces-per-day badge
+    renderPieces(); // the session cap shows in the badge and the summary row
   }
   if (e.target.matches('[data-piece-gap]')) {
     const p = prog();
@@ -1343,44 +1441,12 @@ document.addEventListener('change', (e) => {
     // Re-render: the "every N days" label and the due status update.
     mutate(() => { piece.gap = Math.max(0, Math.min(30, Math.round(+e.target.value || 0))); });
   }
-  if (e.target.id === 'num-days') {
-    // Empty input -> 8 (the default); 0 is clamped to 1, not to 8 —
-    // `parseInt(...) || 8` used to send 0 to 8 as well.
-    const p = prog(); const raw = parseInt(e.target.value, 10);
-    const n = clamp(Number.isNaN(raw) ? 8 : raw, 1, 31);
-    // No render here (see mutateNoRender): `change` fires on blur and a
-    // render would swallow the click that caused the blur. The day grid
-    // moved, so snap free frequencies to it (Flask's updateSlider),
-    // derive fixed frequencies from the days still in range, and update
-    // the visible controls in place.
-    mutateNoRender(() => {
-      p.num_days = n;
-      p.day_names = Array.from({ length: n }, (_, i) => p.day_names[i] || `Jour ${i + 1}`);
-      p.pieces.forEach((pc) => {
-        if (pc.custom_days?.length) {
-          const kept = pc.custom_days.filter((d) => d < n);
-          setCustomDays(pc, kept, n);
-          if (!kept.length) pc.perc = snapPerc(pc.perc, n);
-        } else {
-          pc.perc = snapPerc(pc.perc, n);
-        }
-      });
-    });
-    syncFreqSliders();
-    e.target.value = String(n);
-    $('#day-names').value = p.day_names.join(', ');
-  }
-  if (e.target.id === 'balance-by') {
-    const p = prog();
-    // Applies on the next Generate; the existing routine is untouched.
-    mutateNoRender(() => { p.balance_by = e.target.value === 'duration' ? 'duration' : 'pieces'; });
-    e.target.value = p.balance_by;
-  }
-  if (e.target.id === 'day-names') {
-    const p = prog();
-    mutateNoRender(() => { p.day_names = e.target.value.split(',').map((s) => s.trim()).filter(Boolean).slice(0, p.num_days);
-      while (p.day_names.length < p.num_days) p.day_names.push(`Jour ${p.day_names.length + 1}`); });
-    e.target.value = p.day_names.join(', ');
+  if (e.target.id === 'num-days') setCycleDays(parseInt(e.target.value, 10));
+  if (e.target.matches('[data-day-name]')) {
+    const p = prog(); const i = +e.target.dataset.dayName;
+    const name = e.target.value.trim() || t('dayFallback', { n: i + 1 });
+    mutateNoRender(() => { p.day_names[i] = name; });
+    e.target.value = p.day_names[i];
   }
   if (e.target.id === 'import-file' && e.target.files?.[0]) {
     if (editRefused()) { e.target.value = ''; return; }
