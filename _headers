@@ -3,5 +3,12 @@
 # deploy (the popup-mode sign-in survived the redirect-mode ship this
 # way). Revalidate on every load instead: the files are tiny, and an
 # ETag round-trip is cheap.
+#
+# Measured 21 Dec 2026: the zone's Browser Cache TTL still rewrites
+# this to max-age=14400 on .js files through practiae.com — only HTML
+# keeps max-age=0. The service worker therefore precaches with
+# cache:'reload' rather than trusting this header. Setting the zone's
+# Browser Cache TTL to "Respect Existing Headers" would make the two
+# agree.
 /*
   Cache-Control: public, max-age=0, must-revalidate

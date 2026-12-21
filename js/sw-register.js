@@ -14,7 +14,7 @@ if ('serviceWorker' in navigator) {
     location.reload();
   });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').then((reg) => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
       // Ask, don't wait. Browsers throttle their own update checks, and
       // an installed iOS app that mostly resumes rather than reloads
       // can sit on an old shell for hours — long enough to show a hero
