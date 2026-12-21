@@ -14,6 +14,19 @@ if ('serviceWorker' in navigator) {
     location.reload();
   });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* PWA is an enhancement; the app works without it */ });
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      // Ask, don't wait. Browsers throttle their own update checks, and
+      // an installed iOS app that mostly resumes rather than reloads
+      // can sit on an old shell for hours — long enough to show a hero
+      // example that was replaced two releases ago. Checking on load
+      // and on return to the foreground costs one conditional request;
+      // a new worker then takes over through skipWaiting, and the
+      // controllerchange handler above reloads onto the fresh shell.
+      const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+      check();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') check();
+      });
+    }).catch(() => { /* PWA is an enhancement; the app works without it */ });
   });
 }
