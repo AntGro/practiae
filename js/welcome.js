@@ -25,7 +25,9 @@ document.querySelectorAll('[data-icon]').forEach((el) => {
   el.innerHTML = lucideIcon(el.dataset.icon, +(el.dataset.size || 22));
 });
 
-// One week, Monday first. perc is the app's own frequency (100 = daily,
+// Monday first; a week unless the example says otherwise. Group lists
+// hold ranks, as the app's own do, so they're 1-based. perc is the app's
+// own frequency (100 = daily,
 // 57 ≈ 4 days of 7, 43 ≈ 3, 29 ≈ 2, 14 ≈ 1); the optional last field
 // pins day indices. Each example balances by duration, so a lesson day
 // carries fewer pieces than a scales day instead of every day holding
@@ -44,31 +46,44 @@ const EXAMPLES = {
     ],
     exclusion: [[5, 7]], inclusion: [[8, 9]],
   },
+  // A real upper/lower split, not exercises sprinkled over seven days.
+  // Inclusion groups make each session travel whole, the exclusion
+  // group keeps sessions and the bike apart, and frequency plus
+  // spacing put the repeats three days apart — which is why the
+  // recovery days exist without anyone having to schedule rest.
   training: {
     icon: 'dumbbell', label: 'exampleTraining',
-    tags: [['tagMobility', '#7bc98a'], ['tagStrength', '#2e6b34'], ['tagConditioning', '#c2410c'], ['tagSkill', '#1d6fb8']],
+    tags: [['tagUpper', '#2e6b34'], ['tagLower', '#1d6fb8'], ['tagConditioning', '#c2410c'], ['tagRecovery', '#7bc98a']],
     notes: ['exTrainingFixed', 'exTrainingTogether', 'exTrainingNever'],
     pieces: [
-      ['exMobility', 0, 100, 10], ['exDrills', 3, 29, 10], ['exIntervals', 2, 29, 40],
-      ['exEasyRun', 2, 43, 35], ['exLongRun', 2, 14, 90, [6]],
-      ['exSquats', 1, 29, 45, [0, 3]], ['exUpper', 1, 29, 40], ['exCore', 1, 43, 15],
-      ['exPullups', 1, 57, 15], ['exHandstand', 3, 43, 15], ['exSingleLeg', 3, 29, 15],
-      ['exDeadlift', 1, 14, 40],
+      ['exBench', 0, 29, 20], ['exRow', 0, 29, 15], ['exOverhead', 0, 29, 12],
+      ['exPulldown', 0, 29, 12], ['exArms', 0, 29, 10],
+      ['exSquat', 1, 29, 20], ['exRdl', 1, 29, 15], ['exLunges', 1, 29, 12],
+      ['exCalves', 1, 29, 8], ['exCore', 1, 29, 10],
+      ['exBike', 2, 14, 35, [6]], ['exWalk', 3, 29, 20],
     ],
-    exclusion: [[3, 5]], inclusion: [[2, 3]],
+    exclusion: [[1, 6, 11]], inclusion: [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]],
   },
+  // A fortnight of dinners, because a week is too short to show the
+  // point: nothing repeats. Every dinner sits in one exclusion group,
+  // which is what guarantees exactly one per day, while the long cooks
+  // are pinned to weekends and pizza to Fridays — so the generator only
+  // ever has weeknight slots left for the quick meals.
   cooking: {
-    icon: 'chef-hat', label: 'exampleCooking',
-    tags: [['tagFundamentals', '#d97706'], ['tagDishes', '#9a3412'], ['tagBaking', '#7a4212'], ['tagPalate', '#4d7c0f']],
+    icon: 'chef-hat', label: 'exampleCooking', days: 14,
+    tags: [['tagVegetarian', '#4d7c0f'], ['tagFish', '#1d6fb8'], ['tagMeat', '#9a3412'], ['tagPrep', '#d97706']],
     notes: ['exCookingFixed', 'exCookingTogether', 'exCookingNever'],
     pieces: [
-      ['exNotebook', 3, 100, 5], ['exKnife', 0, 29, 15, [1, 3]], ['exEggs', 0, 43, 15],
-      ['exSauce', 0, 43, 20], ['exPasta', 1, 29, 45], ['exStirFry', 1, 29, 25],
-      ['exBraise', 1, 29, 60], ['exRoast', 1, 29, 60], ['exSourdough', 2, 14, 40, [5]],
-      ['exStock', 0, 14, 30, [6]], ['exSpices', 3, 29, 15], ['exTasting', 3, 29, 15],
-      ['exPastry', 2, 14, 50], ['exMise', 0, 43, 15],
+      ['exSalmon', 1, 7, 25], ['exPomodoro', 0, 7, 25], ['exStirFry', 2, 7, 30],
+      ['exDahl', 0, 7, 35], ['exOmelette', 0, 7, 15], ['exPrawn', 1, 7, 25],
+      ['exRisotto', 0, 7, 40], ['exTacos', 2, 7, 30],
+      ['exPizza', 0, 14, 40, [4, 11]], ['exLasagne', 2, 7, 75, [5]],
+      ['exRoast', 2, 7, 75, [6]], ['exThaiCurry', 2, 7, 45, [12]],
+      ['exBourguignon', 2, 7, 150, [13]],
+      ['exShop', 3, 14, 30, [5, 12]], ['exSourdough', 3, 14, 30, [5, 12]],
+      ['exLunchPrep', 3, 14, 30, [6, 13]],
     ],
-    exclusion: [[7, 8]], inclusion: [[11, 12]],
+    exclusion: [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]], inclusion: [],
   },
 };
 
@@ -84,7 +99,7 @@ function generate(key) {
     tags: [tagNames[tag]], day_pattern: fixed ?? null, duration_min: duration,
   }));
   const gen = generateOptimizedRoutine(
-    { num_days: 7, pieces }, ex.exclusion, ex.inclusion, { balanceBy: 'duration' });
+    { num_days: ex.days || 7, pieces }, ex.exclusion, ex.inclusion, { balanceBy: 'duration' });
   // The chart's hash colours can collide across four tags; the example
   // owns its palette, and the day dots read from the same map.
   const colors = Object.fromEntries(ex.tags.map(([k, c]) => [t(k), c]));
@@ -95,7 +110,11 @@ function generate(key) {
 function renderPreview() {
   const ex = EXAMPLES[current];
   const weekdays = dayParts().weekdays; // Sunday first; the week starts Monday
-  const dayNames = [1, 2, 3, 4, 5, 6, 0].map((d) => weekdays[d]);
+  const week = [1, 2, 3, 4, 5, 6, 0].map((d) => weekdays[d]);
+  // Past the first week the names carry their week number, exactly as
+  // the app's weekday preset does — a bare second Monday reads as a bug.
+  const dayNames = Array.from({ length: ex.days || 7 }, (_, d) =>
+    d < 7 ? week[d] : `${week[d % 7]} ${Math.floor(d / 7) + 1}`);
   const { days, tagDistribution, colors } = generated;
   const tabs = Object.entries(EXAMPLES).map(([key, e]) => `
     <button type="button" class="example-tab${key === current ? ' active' : ''}"
