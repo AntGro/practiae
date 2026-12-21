@@ -1019,6 +1019,10 @@ async function doGenerate(btn) {
       mutate(() => { p.pinned_routine = session; p.is_routine_pinned = true; });
     } else {
       const { exclusion, inclusion } = groupsAsRanks(p);
+      // Generation is a time-boxed multi-start search and can hold the
+      // thread for over a second on a large program; let the disabled
+      // button paint first, or the click looks like it did nothing.
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
       const gen = generateOptimizedRoutine({ num_days: p.num_days, pieces: generationPieces(p) }, exclusion, inclusion, { balanceBy: p.balance_by || 'pieces' });
       generated = gen;
       const maxRows = Math.max(0, ...gen.days.map((d) => d.length));

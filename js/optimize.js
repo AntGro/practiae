@@ -396,13 +396,49 @@ export function optimizeRoutine(program, greedyDays, exclusionGroups = [], inclu
 }
 
 /**
- * The wired-up generation path (used by the Generate button): greedy
- * routine, then the optimizer, then a tag distribution recomputed from
- * the optimized days. Returns the same { days, tagDistribution } shape
- * as generateRoutine, plus the optimizer stats.
+ * The wired-up generation path (used by the Generate button and the
+ * welcome preview): greedy routine, then the optimizer, then a tag
+ * distribution recomputed from the optimized days. Returns the same
+ * { days, tagDistribution } shape as generateRoutine, plus the
+ * optimizer stats (with `draws`, and `runtimeMs` covering every draw).
+ *
+ * Multi-start: the greedy draw is random and the optimizer can't always
+ * undo a clumped start under a tight balance cap, so a single draw's
+ * spacing varies a lot — measured 9 to 51 on the welcome training
+ * program, 162 to 258 on a 60-piece duration-balanced one. Generation
+ * therefore keeps drawing and keeps the best run, balance first and
+ * spacing second, the optimizer's own phase order: a prettier spacing
+ * never buys lumpier days.
+ *
+ * The extra draws are time-boxed rather than counted, because a draw
+ * costs 20ms on a week and half a second on a large program. A new draw
+ * starts only if the previous one's duration says it fits the budget,
+ * so a slow phone with a large program gets fewer draws instead of a
+ * multi-second freeze, and `opts.budgetMs` / `opts.maxDraws` override
+ * both limits. A perfect run (flat days, ideal spacing — the all-daily
+ * demo seed is one) or a program with nothing movable stops at one.
  */
 export function generateOptimizedRoutine(program, exclusionGroups = [], inclusionGroups = [], opts = {}) {
-  const gen = generateRoutine(program, exclusionGroups, inclusionGroups);
-  const { days, stats } = optimizeRoutine(program, gen.days, exclusionGroups, inclusionGroups, opts);
-  return { days, tagDistribution: computeTagDistribution(days), stats };
+  const budgetMs = opts.budgetMs ?? 1500;
+  const maxDraws = opts.maxDraws ?? 12;
+  const started = Date.now();
+  let best = null;
+  let draws = 0;
+  let lastDrawMs = 0;
+  while (draws < maxDraws) {
+    if (draws > 0 && Date.now() - started + lastDrawMs > budgetMs) break;
+    const drawStarted = Date.now();
+    const gen = generateRoutine(program, exclusionGroups, inclusionGroups);
+    const run = optimizeRoutine(program, gen.days, exclusionGroups, inclusionGroups, opts);
+    lastDrawMs = Date.now() - drawStarted;
+    draws++;
+    if (!best
+      || run.stats.balanceAfter < best.stats.balanceAfter
+      || (run.stats.balanceAfter === best.stats.balanceAfter
+        && run.stats.gapAfter < best.stats.gapAfter)) best = run;
+    if (run.stats.iterations === 0) break; // nothing movable: every draw is this one
+    if (best.stats.balanceAfter === 0 && best.stats.gapAfter === 0) break;
+  }
+  const stats = { ...best.stats, draws, runtimeMs: Date.now() - started };
+  return { days: best.days, tagDistribution: computeTagDistribution(best.days), stats };
 }
