@@ -9,7 +9,7 @@
 // illustration. The logo is the original Practiae favicon.
 import { lucideIcon } from './icons.js';
 import { generateOptimizedRoutine } from './optimize.js';
-import { tagChartHTML, tagChartLegendHTML } from './chart.js';
+import { tagChartHTML, tagChartLegendHTML, orientTagCharts } from './chart.js';
 import { esc } from './utils.js';
 import { t, getLang, setLang, getTheme, applyTheme, dayParts } from './prefs.js';
 
@@ -137,6 +137,7 @@ function renderPreview() {
       })),
     })}
     ${tagChartLegendHTML(tagDistribution, chartMode)}`;
+  orientTagCharts($('#welcome-chart'));
 }
 
 document.addEventListener('click', (e) => {

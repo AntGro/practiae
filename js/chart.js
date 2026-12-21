@@ -1,6 +1,6 @@
-// Tag distribution chart — port of the Flask app's vertical stacked bars
-// (templates/partials/_routine_table.html): one column per day, total on
-// top, segments stacked in tag order, tooltip on hover, and a
+// Tag distribution chart — port of the Flask app's stacked bars
+// (templates/partials/_routine_table.html): one bar per day, its total
+// beside it, segments stacked in tag order, tooltip on hover, and a
 // Pieces/Duration toggle (by_count vs by_duration).
 // `dayTotals` gives per-day { pieces, minutes }; segment heights come
 // from the tag distribution. The total shown is pieces (count mode) or
@@ -30,7 +30,7 @@ export function tagChartHTML({ tagDistribution: td, columns, mode, dayTotals }) 
   }
   if (maxTotal === 0) maxTotal = 1;
   const barMaxHeight = 160; // px, as in the Flask chart
-  let html = '<div class="tag-dist-chart">';
+  let html = `<div class="tag-dist-chart" data-days="${columns.length}">`;
   for (let d = 0; d < columns.length; d++) {
     const segs = [];
     for (const tag of td.tags) {
@@ -43,15 +43,22 @@ export function tagChartHTML({ tagDistribution: td, columns, mode, dayTotals }) 
     const dayTotal = mode === 'duration' ? dayTotals[d].minutes : dayTotals[d].pieces;
     const segsHtml = segs.map((seg) => {
       const h = Math.max((seg.val / maxTotal) * barMaxHeight, 2);
-      const valueLabel = mode === 'duration' ? `${Math.round(seg.val)} min` : `${seg.val}`;
+      // The unit lives on the day total; inside a segment it only
+      // wraps or clips.
+      const valueLabel = `${mode === 'duration' ? Math.round(seg.val) : seg.val}`;
       const tip = mode === 'duration'
         ? `${Math.round(seg.val)} min`
         : `${seg.val} piece${seg.val === 1 ? '' : 's'}`;
       const pct = dayTotal > 0 ? Math.round((seg.val / dayTotal) * 100) : 0;
       const full = `${seg.tag}: ${tip} (${pct}% of the day)`;
-      const value = h >= 16
-        ? `<span class="tag-dist-segment-value" style="color:${textOn(seg.color)}">${esc(valueLabel)}</span>` : '';
-      return `<div class="tag-dist-segment" title="${esc(full)}" style="height:${h.toFixed(1)}px;background:${esc(seg.color)};">${value}<span class="tag-dist-segment-tooltip">${esc(full)}</span></div>`;
+      // Both dimensions ride along, so orienting the chart is a class
+      // change, never a re-render. The value shows only where it fits:
+      // tall enough as a column, wide enough as a row.
+      const w = (seg.val / maxTotal) * 100;
+      const fits = [h >= 16 ? 'show-v' : '', w >= 9 ? 'show-h' : ''].filter(Boolean).join(' ');
+      const value = fits
+        ? `<span class="tag-dist-segment-value ${fits}" style="color:${textOn(seg.color)}">${esc(valueLabel)}</span>` : '';
+      return `<div class="tag-dist-segment" title="${esc(full)}" style="--seg-h:${h.toFixed(1)}px;--seg-w:${w.toFixed(2)}%;background:${esc(seg.color)};">${value}<span class="tag-dist-segment-tooltip">${esc(full)}</span></div>`;
     }).join('');
     html += `<div class="tag-dist-col"><span class="tag-dist-col-total">${totalLabel}</span><div class="tag-dist-bar-wrapper">${segsHtml}</div><span class="tag-dist-col-label">${esc(columns[d])}</span></div>`;
   }
@@ -72,4 +79,22 @@ export function tagChartLegendHTML(td, mode = 'count') {
     const shown = mode === 'duration' ? `${Math.round(x.total)} min` : `${x.total}`;
     return `<span class="legend-item" title="${esc(x.tag)}: ${esc(shown)} over the cycle"><i style="background:${esc(x.color)}"></i>${esc(x.tag)} <b>${esc(shown)}</b></span>`;
   }).join('')}</div>`;
+}
+
+// Sixteen columns on a phone leave each bar about 20px: the totals
+// wrap, the day names truncate to J1…, and the segment values stack
+// "15" over "min". Below a readable width per day the same bars lie
+// down — day name, bar, total on one row each. The decision comes from
+// the chart's measured width, not the viewport, so a narrow desktop
+// pane flips too and a wide tablet doesn't.
+const MIN_COLUMN_PX = 52;
+export function orientTagCharts(root = document) {
+  root.querySelectorAll('.tag-dist-chart').forEach((chart) => {
+    const decide = () => {
+      const days = +chart.dataset.days || chart.children.length || 1;
+      chart.classList.toggle('horizontal', chart.clientWidth / days < MIN_COLUMN_PX);
+    };
+    decide();
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(decide).observe(chart);
+  });
 }

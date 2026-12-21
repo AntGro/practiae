@@ -13,7 +13,7 @@ import { pieceLabel, tagColor, mixHex, parseDayPattern } from './generate.js';
 import { generateOptimizedRoutine } from './optimize.js';
 import { createLocalAdapter, DEMO_BASE, clearLocalData } from './adapters/local.js';
 import { createDriveAdapter, getDriveToken, clearDriveToken, clearDriveEmail, clearDriveMirror, clearDrivePending, getStoredDriveEmail, driveRedirectPending } from './adapters/drive.js';
-import { tagChartHTML, tagChartLegendHTML } from './chart.js';
+import { tagChartHTML, tagChartLegendHTML, orientTagCharts } from './chart.js';
 import { t, getLang, LOCALES, setLang, getTheme, setTheme, applyTheme, applyStaticI18n, dayParts } from './prefs.js';
 import { lucideIcon } from './icons.js';
 import { APP_VERSION } from './version.js';
@@ -857,6 +857,7 @@ function renderRoutine() {
       <label class="chart-mode"><span>${esc(t('chartPieces'))}</span><input type="checkbox" id="tag-dist-mode" ${chartMode === 'duration' ? 'checked' : ''} aria-label="${esc(t('chartDurationsAria'))}"><span>${esc(t('chartDuration'))}</span></label>
       ${tagChartHTML({ tagDistribution: td, columns: r.columns, mode: chartMode, dayTotals })}
       ${tagChartLegendHTML(td, chartMode)}`;
+    orientTagCharts($('#tag-chart'));
   } else { $('#tag-chart').innerHTML = ''; }
   // A re-render rebuilds the table and with it the highlight classes —
   // re-apply the pin, or the pin would silently stop showing while

@@ -201,7 +201,7 @@ textarea { width: 100%; }
 .tag-dist-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .tag-dist-bar-wrapper { width: 100%; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; position: relative;
   background: var(--surface2); border-radius: 6px; }
-.tag-dist-segment { width: 100%; min-height: 0; position: relative; }
+.tag-dist-segment { width: 100%; height: var(--seg-h); min-height: 0; position: relative; }
 .tag-dist-segment + .tag-dist-segment { border-top: 1px solid color-mix(in srgb, var(--surface) 55%, transparent); }
 .tag-dist-segment:first-child { border-radius: 6px 6px 0 0; }
 .tag-dist-segment:last-child { border-radius: 0 0 6px 6px; }
@@ -214,6 +214,25 @@ textarea { width: 100%; }
   font-size: .75rem; white-space: nowrap; z-index: 10; pointer-events: none;
   box-shadow: 0 2px 6px rgba(0, 0, 0, .12); color: var(--text); }
 .tag-dist-segment:hover .tag-dist-segment-tooltip { display: block; }
+.tag-dist-chart:not(.horizontal) .tag-dist-segment-value:not(.show-v) { display: none; }
+.tag-dist-col-total { white-space: nowrap; }
+/* Horizontal: the same bars lying down, one day per row, when the
+   columns would be too narrow to label (see orientTagCharts). */
+.tag-dist-chart.horizontal { flex-direction: column; gap: 5px; min-height: 0; }
+.tag-dist-chart.horizontal .tag-dist-col { display: grid; flex: none;
+  grid-template-columns: minmax(0, 6.5em) 1fr 3.6em; align-items: center; gap: .6rem; }
+.tag-dist-chart.horizontal .tag-dist-col-label { grid-column: 1; grid-row: 1; text-align: right; font-size: .8rem; }
+.tag-dist-chart.horizontal .tag-dist-col-total { grid-column: 3; grid-row: 1; text-align: left; }
+.tag-dist-chart.horizontal .tag-dist-bar-wrapper { flex-direction: row; justify-content: flex-start;
+  height: 22px; flex: none; grid-column: 2; grid-row: 1; min-width: 0; }
+.tag-dist-chart.horizontal .tag-dist-segment { width: var(--seg-w); height: 100%; min-width: 2px; flex-shrink: 0; }
+.tag-dist-chart.horizontal .tag-dist-segment + .tag-dist-segment { border-top: 0;
+  border-left: 1px solid color-mix(in srgb, var(--surface) 55%, transparent); }
+.tag-dist-chart.horizontal .tag-dist-segment:first-child { border-radius: 6px 0 0 6px; }
+.tag-dist-chart.horizontal .tag-dist-segment:last-child { border-radius: 0 6px 6px 0; }
+.tag-dist-chart.horizontal .tag-dist-segment:only-child { border-radius: 6px; }
+.tag-dist-chart.horizontal .tag-dist-segment-value:not(.show-h) { display: none; }
+.tag-dist-chart.horizontal .tag-dist-segment-value { white-space: nowrap; }
 .chart-mode { display: flex; gap: .5rem; align-items: center; font-size: .85rem; color: var(--muted); margin: .5rem 0; }
 .chart-mode input { accent-color: var(--accent); }
 /* Routine cell highlighting — ported from the Flask app: hovering a cell
