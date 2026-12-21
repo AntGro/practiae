@@ -226,9 +226,15 @@ textarea { width: 100%; }
 .tag-dist-col-total { white-space: nowrap; }
 /* Horizontal: the same bars lying down, one day per row, when the
    columns would be too narrow to label (see orientTagCharts). */
-.tag-dist-chart.horizontal { flex-direction: column; gap: 5px; min-height: 0; }
+/* The chart owns the columns and each row subgrids into them, so the
+   label column is exactly as wide as the longest day name — J16 costs
+   three characters, not a fixed 6.5em of empty padding — and the bars
+   take everything that's left. */
+.tag-dist-chart.horizontal { display: grid; min-height: 0;
+  grid-template-columns: fit-content(7em) 1fr max-content;
+  column-gap: .6rem; row-gap: 5px; align-items: center; }
 .tag-dist-chart.horizontal .tag-dist-col { display: grid; flex: none;
-  grid-template-columns: minmax(0, 6.5em) 1fr 3.6em; align-items: center; gap: .6rem; }
+  grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 .tag-dist-chart.horizontal .tag-dist-col-label { grid-column: 1; grid-row: 1; text-align: right; font-size: .8rem; }
 .tag-dist-chart.horizontal .tag-dist-col-total { grid-column: 3; grid-row: 1; text-align: left; }
 .tag-dist-chart.horizontal .tag-dist-bar-wrapper { flex-direction: row; justify-content: flex-start;
