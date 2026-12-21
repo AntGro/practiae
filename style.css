@@ -1,24 +1,29 @@
-/* Practiae front-only. CSS variables only — works in dark and light mode. */
+/* Practiae front-only. CSS variables only — works in dark and light mode.
+   --on-accent exists because the accent itself flips lightness between
+   themes (deep purple in light, lavender in dark), so text on it can't
+   be white in both: white on the lavender measures 2.2:1. Two controls
+   had grown their own dark-mode patch for this; the variable is the
+   one place the pairing lives now. */
 :root {
   --bg: #f7f5f2; --surface: #ffffff; --surface2: #efeae6;
   --text: #1c1a17; --muted: #6b6560; --border: #ddd6cf;
-  --accent: #5a178a; --accent2: #7a4212; --danger: #b3261e; --success: #1e7d32;
+  --accent: #5a178a; --on-accent: #ffffff; --accent2: #7a4212; --danger: #b3261e; --success: #1e7d32;
   --radius: 10px; --radius-lg: 16px;
   --shadow-color: rgba(28, 26, 23, .10);
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #171512; --surface: #221f1c; --surface2: #2e2a26;
-    --text: #f0ebe6; --muted: #a89f96; --border: #3d3833; --accent: #c9a0e8; --accent2: #e0a878; --danger: #e88a84; --success: #7bc98a;
+    --text: #f0ebe6; --muted: #a89f96; --border: #3d3833; --accent: #c9a0e8; --on-accent: #1c1a17; --accent2: #e0a878; --danger: #e88a84; --success: #7bc98a;
     --shadow-color: rgba(0, 0, 0, .5); }
 }
 /* Manual theme override (Settings): beats the media query above by
    specificity, so an explicit Light/Dark wins over the OS preference,
    and System (no data-theme) falls back to it. */
 html[data-theme="dark"] { --bg: #171512; --surface: #221f1c; --surface2: #2e2a26;
-  --text: #f0ebe6; --muted: #a89f96; --border: #3d3833; --accent: #c9a0e8; --accent2: #e0a878; --danger: #e88a84; --success: #7bc98a;
+  --text: #f0ebe6; --muted: #a89f96; --border: #3d3833; --accent: #c9a0e8; --on-accent: #1c1a17; --accent2: #e0a878; --danger: #e88a84; --success: #7bc98a;
   --shadow-color: rgba(0, 0, 0, .5); }
 html[data-theme="light"] { --bg: #f7f5f2; --surface: #ffffff; --surface2: #efeae6;
-  --text: #1c1a17; --muted: #6b6560; --border: #ddd6cf; --accent: #5a178a; --accent2: #7a4212; --danger: #b3261e; --success: #1e7d32;
+  --text: #1c1a17; --muted: #6b6560; --border: #ddd6cf; --accent: #5a178a; --on-accent: #ffffff; --accent2: #7a4212; --danger: #b3261e; --success: #1e7d32;
   --shadow-color: rgba(28, 26, 23, .10); }
 html[data-theme="dark"] .routine-table td.piece-highlight { background: color-mix(in srgb, #4a6fd6 28%, transparent); }
 html[data-theme="dark"] .routine-table td.exclusion-highlight { background: color-mix(in srgb, #c65a2e 28%, transparent); }
@@ -42,6 +47,9 @@ h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; letter-spacing: -.01em; }
 h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .muted { color: var(--muted); }
+/* Plain links were falling back to browser blue, which is 1.9:1 on the
+   dark background (the hero footer). */
+a { color: var(--accent); }
 .small { font-size: .85rem; }
 .subtitle { margin: 0; color: var(--muted); font-size: .9rem; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
@@ -113,7 +121,7 @@ body.programs-collapsed .programs > *:not(.programs-head):not(#program-rail):not
 .btn { background: var(--surface); color: var(--text); border: 1px solid var(--border);
   border-radius: 8px; padding: .45rem .8rem; cursor: pointer; font: inherit; font-weight: 600; }
 .btn:hover { background: var(--surface2); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 1px 3px var(--shadow-color); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 1px 3px var(--shadow-color); }
 .btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, black); }
 .btn.danger { color: var(--danger); }
 .btn.small { padding: .25rem .5rem; font-size: .85rem; }
@@ -350,9 +358,7 @@ body:has(.welcome-page) {
   background: none; color: var(--muted); font: inherit; font-weight: 600;
   padding: .5rem 1rem; border-radius: 999px; }
 .example-tab:hover { color: var(--text); }
-.example-tab.active { background: var(--accent); color: #fff; }
-html[data-theme="dark"] .example-tab.active { color: #1c1a17; }
-@media (prefers-color-scheme: dark) { html:not([data-theme="light"]) .example-tab.active { color: #1c1a17; } }
+.example-tab.active { background: var(--accent); color: var(--on-accent); }
 .example-again { display: inline-flex; align-items: center; gap: .4rem; }
 .example-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: .6rem; align-items: stretch; }
 .example-day { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
@@ -419,7 +425,7 @@ html[data-theme="dark"] .example-tab.active { color: #1c1a17; }
 .view-toggle-btn:first-child { border-radius: 999px 0 0 999px; }
 .view-toggle-btn:last-child { border-radius: 0 999px 999px 0; }
 .view-toggle-btn + .view-toggle-btn { border-left: 0; }
-.view-toggle-btn[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.view-toggle-btn[aria-selected="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 /* Day-by-day routine view (chips + one day's list): the phone's routine
    view, and the desktop's too when its switch selects it. */
 .day-nav { display: flex; gap: .5rem; align-items: flex-start; margin: .5rem 0; }
@@ -427,7 +433,7 @@ html[data-theme="dark"] .example-tab.active { color: #1c1a17; }
 .day-chips { display: flex; gap: .35rem; overflow-x: auto; flex: 1; padding-bottom: .25rem; }
 .day-chip { flex-shrink: 0; min-height: 44px; padding: .4rem .7rem; border: 1px solid var(--border);
   border-radius: 999px; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
-.day-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.day-chip.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .day-summary-row { display: flex; align-items: center; justify-content: space-between;
   gap: .75rem; flex-wrap: wrap; margin: .75rem 0 .5rem; }
 .day-summary-row p { margin: 0; min-width: 0; }
@@ -440,7 +446,7 @@ html[data-theme="dark"] .example-tab.active { color: #1c1a17; }
 .day-list li .day-num { flex-shrink: 0; display: inline-block; min-width: 2.2em; color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
 .day-list li.done { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
 .day-list li .day-tick { flex-shrink: 0; align-self: center; width: 1.35em; height: 1.35em; border: 1.5px solid var(--border); border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center; font-size: .78rem; font-weight: 700; color: #fff; }
+  display: inline-flex; align-items: center; justify-content: center; font-size: .78rem; font-weight: 700; color: var(--on-accent); }
 .day-list li.done .day-tick { background: var(--accent); border-color: var(--accent); }
 .day-list li.done .day-label { color: var(--muted); text-decoration: line-through; }
 /* Desktop routine view switch (Table / Day by day): hidden on the phone,
@@ -563,9 +569,7 @@ table.drag-ghost-table { border-collapse: collapse; background: var(--surface); 
 .segmented button { border: 0; background: none; color: var(--muted); font: inherit;
   font-weight: 600; font-size: .9rem; padding: .42rem .9rem; border-radius: 999px; cursor: pointer; }
 .segmented button:hover { color: var(--text); }
-.segmented button.active { background: var(--accent); color: #fff; }
-html[data-theme="dark"] .segmented button.active { color: #1c1a17; }
-@media (prefers-color-scheme: dark) { html:not([data-theme="light"]) .segmented button.active { color: #1c1a17; } }
+.segmented button.active { background: var(--accent); color: var(--on-accent); }
 .stepper { display: inline-flex; align-items: center; gap: 3px; padding: 3px;
   border: 1px solid var(--border); border-radius: 999px; background: var(--surface2); }
 .stepper button { display: inline-flex; align-items: center; justify-content: center;
