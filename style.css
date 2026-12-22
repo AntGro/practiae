@@ -177,7 +177,7 @@ textarea { width: 100%; }
   cursor: pointer; box-shadow: 0 1px 4px var(--shadow-color); }
 .pieces-table .insert-piece { left: 50%; bottom: -10px; transform: translateX(-50%);
   opacity: 0; pointer-events: none; transition: opacity .12s ease; }
-.pieces-table tbody tr:hover td, .pieces-table tbody tr:focus-within td {
+.pieces-table tbody tr[data-piece-id]:hover td, .pieces-table tbody tr[data-piece-id]:focus-within td {
   box-shadow: inset 0 -2px 0 var(--accent); }
 .pieces-table tbody tr:hover .insert-piece, .pieces-table .insert-piece:focus-visible {
   opacity: 1; pointer-events: auto; }
@@ -196,7 +196,8 @@ textarea { width: 100%; }
   background: color-mix(in srgb, var(--tag-color, var(--accent)) 7%, transparent);
   border-radius: 999px; padding: 0 .45rem; font-size: .8rem; font-weight: 500; margin: 1px 2px 1px 0; }
 .editable { cursor: text; }
-.empty { color: var(--muted); text-align: center; }
+.empty { color: var(--muted); text-align: center; padding: 1.2rem .5rem; }
+.empty .btn { margin-left: .5rem; vertical-align: middle; }
 .inline-edit { width: 100%; }
 .duration-edit { display: inline-flex; align-items: center; gap: 4px; }
 .duration-edit .inline-edit { width: 3.5em; }

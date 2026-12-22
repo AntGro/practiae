@@ -1231,7 +1231,10 @@ try {
   await page.waitForTimeout(200);
   check('tag filter is cleared on program switch',
     (await page.locator('[data-filter-tag]:checked').count()) === 0);
-  await page.click('[data-action="add-piece"]');
+  check('empty program offers Add piece in place',
+    (await page.locator('#pieces-body .empty [data-action="add-piece"]').count()) === 1);
+  await page.locator('#pieces-body .empty [data-action="add-piece"]').click();
+  await page.keyboard.press('Escape');
   check('new program shows its pieces (no stale filter)',
     (await page.locator('#pieces-body tr[data-piece-id]').count()) === 1);
   // 2b. An untagged piece's card shows an "Add tags" affordance (the tags
@@ -1239,7 +1242,8 @@ try {
   //     added to an untagged piece on phone).
   // Insert between rows: hover reveals the +, the new piece lands
   // under its neighbour with no tags and its title open for editing.
-  await page.click('[data-action="add-piece"]');
+  await page.locator('.row [data-action="add-piece"]').click();
+  await page.keyboard.press('Escape'); // title edit opens on create
   await page.locator('#pieces-body tr').first().hover();
   await page.locator('#pieces-body tr').first().locator('.insert-piece').click();
   check('insert puts a tagless piece between two rows, title editing',
