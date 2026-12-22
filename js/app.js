@@ -224,7 +224,7 @@ function daysButtonLabel(x) {
     : t('daysAny');
 }
 
-function pieceRow(x, prog, lastById) {
+function pieceRow(x, prog, lastById, isFirst = false) {
   const daysLabel = daysButtonLabel(x);
   const tags = (x.tags || []).map((t) => `<span class="tag" style="--tag-color:${esc(colorOf(t))}">${esc(t)}</span>`).join(' ');
   const freqCell = prog.mode === 'gap' ? gapCell(x, lastById)
@@ -235,7 +235,7 @@ function pieceRow(x, prog, lastById) {
   const daysCell = prog.mode === 'gap' ? '<td></td>'
     : `<td><button class="btn small" data-action="edit-days" data-id="${esc(x.id)}">${esc(daysLabel)}</button></td>`;
   return `<tr data-piece-id="${esc(x.id)}">
-    <td class="rank">${x.rank + 1}<button class="insert-piece" data-action="insert-piece" data-id="${esc(x.id)}" aria-label="${esc(t('insertPieceAria'))}" title="${esc(t('insertPieceAria'))}">${lucideIcon('plus', 13)}</button></td>
+    <td class="rank">${x.rank + 1}${isFirst ? `<button class="insert-piece insert-before" data-action="insert-piece" data-where="before" data-id="${esc(x.id)}" aria-label="${esc(t('insertPieceBeforeAria'))}" title="${esc(t('insertPieceBeforeAria'))}">${lucideIcon('plus', 13)}</button>` : ''}<button class="insert-piece" data-action="insert-piece" data-id="${esc(x.id)}" aria-label="${esc(t('insertPieceAria'))}" title="${esc(t('insertPieceAria'))}">${lucideIcon('plus', 13)}</button></td>
     <td class="editable" data-action="edit-text" data-field="title" data-id="${esc(x.id)}" title="${esc(t('editTitle'))}">${esc(x.title) || `<span class="muted">${esc(t('untitled'))}</span>`}</td>
     <td class="editable" data-action="edit-text" data-field="composer" data-id="${esc(x.id)}" title="${esc(t('editTitle'))}">${esc(x.composer)}</td>
     <td>${freqCell}</td>
@@ -251,7 +251,7 @@ function pieceRow(x, prog, lastById) {
 // so one delegated handler serves both. On a phone the table is hidden
 // and these cards are shown instead: big title, full-width slider,
 // tap-to-edit (no double-click on touch), actions in one thumb row.
-function pieceCard(x, prog, lastById) {
+function pieceCard(x, prog, lastById, isFirst = false) {
   const daysLabel = daysButtonLabel(x);
   const tags = (x.tags || []).map((t) => `<span class="tag" style="--tag-color:${esc(colorOf(t))}">${esc(t)}</span>`).join(' ');
   const freqBlock = prog.mode === 'gap'
@@ -276,6 +276,7 @@ function pieceCard(x, prog, lastById) {
       <button class="btn" data-action="edit-notes" data-id="${esc(x.id)}">${x.notes ? esc(t('notesBtn')) : esc(t('addNoteBtn'))}</button>
       <button class="btn danger" data-action="delete-piece" data-id="${esc(x.id)}" aria-label="${esc(t('deletePieceAria'))}">${esc(t('deleteBtn'))}</button>
     </div>
+    ${isFirst ? `<button class="insert-piece card-insert insert-before" data-action="insert-piece" data-where="before" data-id="${esc(x.id)}" aria-label="${esc(t('insertPieceBeforeAria'))}">${lucideIcon('plus', 14)}</button>` : ''}
     <button class="insert-piece card-insert" data-action="insert-piece" data-id="${esc(x.id)}" aria-label="${esc(t('insertPieceAria'))}">${lucideIcon('plus', 14)}</button>
   </article>`;
 }
@@ -549,9 +550,9 @@ function renderPieces() {
   // state and says so.
   const emptyState = p.pieces.length ? esc(t('noPiecesMatch'))
     : `${esc(t('noPiecesYet'))} <button class="btn small primary" data-action="add-piece">${lucideIcon('plus', 14)} ${esc(t('addPiece'))}</button>`;
-  $('#pieces-body').innerHTML = pieces.map((x) => pieceRow(x, p, lastById)).join('') ||
+  $('#pieces-body').innerHTML = pieces.map((x, i) => pieceRow(x, p, lastById, i === 0)).join('') ||
     `<tr><td colspan="9" class="empty">${emptyState}</td></tr>`;
-  $('#pieces-cards').innerHTML = pieces.map((x) => pieceCard(x, p, lastById)).join('') ||
+  $('#pieces-cards').innerHTML = pieces.map((x, i) => pieceCard(x, p, lastById, i === 0)).join('') ||
     `<p class="empty">${emptyState}</p>`;
   const perDay = p.mode === 'gap' ? t('sessionSummary', { n: p.pieces.length, m: p.session_minutes })
     : t('perDayApprox', { x: piecesPerDay(p).toFixed(2) });
@@ -1256,7 +1257,7 @@ document.addEventListener('click', async (e) => {
       // half the time). The title opens for editing straight away.
       const above = p.pieces.find((x) => x.id === id);
       if (!above) break;
-      const np = blankPiece({ title: t('newPieceTitle'), rank: above.rank + 0.5, perc: 100 });
+      const np = blankPiece({ title: t('newPieceTitle'), rank: above.rank + (el.dataset.where === 'before' ? -0.5 : 0.5), perc: 100 });
       mutate(() => { p.pieces.push(np); });
       editPieceTitle(np.id);
       break; }

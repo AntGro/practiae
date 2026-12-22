@@ -182,6 +182,8 @@ textarea { width: 100%; }
   box-shadow: inset 0 -2px 0 var(--accent); }
 .pieces-table tbody tr:hover .insert-piece, .pieces-table .insert-piece:focus-visible {
   opacity: 1; pointer-events: auto; }
+.pieces-table .insert-before { bottom: auto; top: -10px; }
+.pieces-table tbody tr[data-piece-id]:first-child:hover td { box-shadow: inset 0 -2px 0 var(--accent), inset 0 2px 0 var(--accent); }
 .pieces-table { overflow: visible; }
 .pieces-table thead th:first-child { border-top-left-radius: var(--radius); }
 .pieces-table thead th:last-child { border-top-right-radius: var(--radius); }
@@ -530,6 +532,7 @@ body:has(.welcome-page) {
   .card-actions .btn { flex: 1; min-width: 0; }
   /* Touch has no hover, so the card's + simply sits on its bottom edge,
      muted until tapped. */
+  .card-insert.insert-before { bottom: auto; top: -13px; }
   .card-insert { left: 50%; bottom: -13px; transform: translateX(-50%); width: 26px; height: 26px;
     background: var(--surface); color: var(--accent); }
   /* Routine: one day at a time, table out. */
