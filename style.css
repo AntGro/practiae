@@ -165,6 +165,23 @@ textarea { width: 100%; }
 .pieces-table th, .routine-table th { background: var(--surface2); }
 .pieces-table th { font-size: .85rem; color: var(--muted); }
 .pieces-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
+/* Insert between rows. Desktop: hovering a row draws the accent line
+   under it and reveals the + on that line, Notion-style, so a hundred
+   rows carry no extra chrome at rest. The last row's + would clip
+   against the table's rounded border, and Add piece already covers
+   the end, so it stays hidden there. */
+.pieces-table td.rank { position: relative; }
+.insert-piece { position: absolute; z-index: 3; display: inline-flex; align-items: center;
+  justify-content: center; width: 20px; height: 20px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent);
+  cursor: pointer; box-shadow: 0 1px 4px var(--shadow-color); }
+.pieces-table .insert-piece { left: 50%; bottom: -10px; transform: translateX(-50%);
+  opacity: 0; pointer-events: none; transition: opacity .12s ease; }
+.pieces-table tbody tr:hover td, .pieces-table tbody tr:focus-within td {
+  box-shadow: inset 0 -2px 0 var(--accent); }
+.pieces-table tbody tr:hover .insert-piece, .pieces-table .insert-piece:focus-visible {
+  opacity: 1; pointer-events: auto; }
+.pieces-table tbody tr:last-child .insert-piece { display: none; }
 .pieces-table input[type="range"] { width: 110px; vertical-align: middle; }
 /* Slider + its % stay on one line (table cell and mobile card alike). */
 .perc-wrap { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
@@ -490,7 +507,7 @@ body:has(.welcome-page) {
   /* Pieces: cards in, table out. */
   .table-scroll:has(.pieces-table) { display: none; }
   .pieces-cards { display: flex; flex-direction: column; gap: .75rem; }
-  .piece-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .85rem 1rem; box-shadow: 0 1px 3px var(--shadow-color); }
+  .piece-card { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .85rem 1rem; box-shadow: 0 1px 3px var(--shadow-color); }
   .card-head { display: flex; justify-content: space-between; gap: .5rem; align-items: flex-start; }
   .card-title { font-weight: 700; font-size: 1.05rem; }
   .card-composer { color: var(--muted); }
@@ -504,6 +521,11 @@ body:has(.welcome-page) {
   .card-meta { margin: .25rem 0; }
   .card-actions { display: flex; gap: .5rem; margin-top: .6rem; }
   .card-actions .btn { flex: 1; min-width: 0; }
+  /* Touch has no hover, so the card's + simply sits on its bottom edge,
+     muted until tapped. */
+  .card-insert { left: 50%; bottom: -13px; transform: translateX(-50%); width: 26px; height: 26px;
+    background: var(--surface); color: var(--accent); }
+  .pieces-cards .piece-card:last-child .card-insert { display: none; }
   /* Routine: one day at a time, table out. */
   #routine-box { display: none; }
   .routine-mobile { display: block; }

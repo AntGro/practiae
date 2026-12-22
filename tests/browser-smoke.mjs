@@ -1237,6 +1237,16 @@ try {
   // 2b. An untagged piece's card shows an "Add tags" affordance (the tags
   //     element used to render only when tags existed, so tags could not be
   //     added to an untagged piece on phone).
+  // Insert between rows: hover reveals the +, the new piece lands
+  // under its neighbour with no tags and its title open for editing.
+  await page.click('[data-action="add-piece"]');
+  await page.locator('#pieces-body tr').first().hover();
+  await page.locator('#pieces-body tr').first().locator('.insert-piece').click();
+  check('insert puts a tagless piece between two rows, title editing',
+    (await page.locator('#pieces-body tr[data-piece-id]').count()) === 3 &&
+    (await page.evaluate(() => document.activeElement?.value)) === 'New piece' &&
+    (await page.locator('#pieces-body tr').nth(1).textContent()).includes('—'));
+  await page.keyboard.press('Escape');
   check('untagged piece card shows Add tags',
     (await page.locator('.piece-card .card-tags').first().textContent())?.includes('Add tags'));
   // 2. Typing in #day-names then clicking a button must not swallow the
