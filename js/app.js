@@ -235,7 +235,7 @@ function pieceRow(x, prog, lastById) {
   const daysCell = prog.mode === 'gap' ? '<td></td>'
     : `<td><button class="btn small" data-action="edit-days" data-id="${esc(x.id)}">${esc(daysLabel)}</button></td>`;
   return `<tr data-piece-id="${esc(x.id)}">
-    <td class="rank">${x.rank + 1}</td>
+    <td class="rank">${x.rank + 1}<button class="insert-piece" data-action="insert-piece" data-id="${esc(x.id)}" aria-label="${esc(t('insertPieceAria'))}" title="${esc(t('insertPieceAria'))}">${lucideIcon('plus', 13)}</button></td>
     <td class="editable" data-action="edit-text" data-field="title" data-id="${esc(x.id)}" title="${esc(t('editTitle'))}">${esc(x.title) || `<span class="muted">${esc(t('untitled'))}</span>`}</td>
     <td class="editable" data-action="edit-text" data-field="composer" data-id="${esc(x.id)}" title="${esc(t('editTitle'))}">${esc(x.composer)}</td>
     <td>${freqCell}</td>
@@ -276,6 +276,7 @@ function pieceCard(x, prog, lastById) {
       <button class="btn" data-action="edit-notes" data-id="${esc(x.id)}">${x.notes ? esc(t('notesBtn')) : esc(t('addNoteBtn'))}</button>
       <button class="btn danger" data-action="delete-piece" data-id="${esc(x.id)}" aria-label="${esc(t('deletePieceAria'))}">${esc(t('deleteBtn'))}</button>
     </div>
+    <button class="insert-piece card-insert" data-action="insert-piece" data-id="${esc(x.id)}" aria-label="${esc(t('insertPieceAria'))}">${lucideIcon('plus', 14)}</button>
   </article>`;
 }
 
@@ -1230,6 +1231,20 @@ document.addEventListener('click', async (e) => {
       applyFilterTagsCollapsed();
       break;
     case 'add-piece': mutate(() => { const np = blankPiece({ title: t('newPieceTitle'), rank: p.pieces.length, perc: 100 }); p.pieces.push(np); }); break;
+    case 'insert-piece': {
+      // Between two rows, not at the end of a hundred. A half rank puts
+      // it under its neighbour and renumber() settles the integers; no
+      // tags come with it (the owner's call — a chapter boundary is
+      // exactly where you insert, and inheriting would guess wrong
+      // half the time). The title opens for editing straight away.
+      const above = p.pieces.find((x) => x.id === id);
+      if (!above) break;
+      const np = blankPiece({ title: t('newPieceTitle'), rank: above.rank + 0.5, perc: 100 });
+      mutate(() => { p.pieces.push(np); });
+      const cell = $$('[data-action="edit-text"][data-field="title"]')
+        .find((el) => el.dataset.id === np.id && el.offsetParent);
+      if (cell) { cell.scrollIntoView({ block: 'nearest' }); startTextEdit(cell, 'title', np.id); }
+      break; }
     case 'delete-piece': if (confirm(t('deletePieceConfirm'))) mutate(() => {
       p.pieces = p.pieces.filter((x) => x.id !== id);
       for (const k of ['exclusion_groups', 'inclusion_groups']) p[k] = p[k].map((g) => g.filter((x) => x !== id)).filter((g) => g.length >= 2);
