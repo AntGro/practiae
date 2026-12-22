@@ -167,9 +167,10 @@ textarea { width: 100%; }
 .pieces-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
 /* Insert between rows. Desktop: hovering a row draws the accent line
    under it and reveals the + on that line, Notion-style, so a hundred
-   rows carry no extra chrome at rest. The last row keeps its + too —
-   a one-piece program is exactly where you reach for it — sitting
-   just inside the border, which would otherwise clip it. */
+   rows carry no extra chrome at rest. Every row's + is centred on
+   its bottom line, the last included: the table gives up its
+   overflow clipping (the corner cells carry the radius instead) and
+   the scroller keeps room below for the half that hangs out. */
 .pieces-table td.rank { position: relative; }
 .insert-piece { position: absolute; z-index: 3; display: inline-flex; align-items: center;
   justify-content: center; width: 20px; height: 20px; padding: 0; border-radius: 50%;
@@ -181,7 +182,12 @@ textarea { width: 100%; }
   box-shadow: inset 0 -2px 0 var(--accent); }
 .pieces-table tbody tr:hover .insert-piece, .pieces-table .insert-piece:focus-visible {
   opacity: 1; pointer-events: auto; }
-.pieces-table tbody tr:last-child .insert-piece { bottom: 2px; }
+.pieces-table { overflow: visible; }
+.pieces-table thead th:first-child { border-top-left-radius: var(--radius); }
+.pieces-table thead th:last-child { border-top-right-radius: var(--radius); }
+.pieces-table tbody tr:last-child td:first-child { border-bottom-left-radius: var(--radius); }
+.pieces-table tbody tr:last-child td:last-child { border-bottom-right-radius: var(--radius); }
+.table-scroll:has(.pieces-table) { padding-bottom: 12px; margin-bottom: -12px; }
 .pieces-table input[type="range"] { width: 110px; vertical-align: middle; }
 /* Slider + its % stay on one line (table cell and mobile card alike). */
 .perc-wrap { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
