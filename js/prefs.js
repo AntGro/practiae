@@ -99,6 +99,7 @@ export const STRINGS = {
   addNoteBtn: { en: 'Add note', fr: 'Ajouter une note', es: 'Añadir nota' },
   deleteBtn: { en: 'Delete', fr: 'Supprimer', es: 'Eliminar' },
   insertPieceAria: { en: 'Insert a piece below', fr: 'Insérer une pièce en dessous', es: 'Insertar una pieza debajo' },
+  insertPieceBeforeAria: { en: 'Insert a piece before the first', fr: 'Insérer une pièce avant la première', es: 'Insertar una pieza antes de la primera' },
   deletePieceAria: { en: 'Delete piece', fr: 'Supprimer la pièce', es: 'Eliminar pieza' },
   freqAria: { en: 'Frequency in days', fr: 'Fréquence en jours', es: 'Frecuencia en días' },
   gapAria: { en: 'Gap in days', fr: 'Écart en jours', es: 'Intervalo en días' },
