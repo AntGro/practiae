@@ -544,10 +544,15 @@ function renderPieces() {
   if (filterTags.length) pieces = pieces.filter((x) => filterTags.every((t) => (x.tags || []).includes(t)));
   if (searchQuery) pieces = pieces.filter((x) =>
     `${x.title} ${x.composer} ${(x.tags || []).join(' ')}`.toLowerCase().includes(searchQuery));
+  // An empty program gets the button where the eye already is, not
+  // only in the toolbar; a filter that matches nothing is a different
+  // state and says so.
+  const emptyState = p.pieces.length ? esc(t('noPiecesMatch'))
+    : `${esc(t('noPiecesYet'))} <button class="btn small primary" data-action="add-piece">${lucideIcon('plus', 14)} ${esc(t('addPiece'))}</button>`;
   $('#pieces-body').innerHTML = pieces.map((x) => pieceRow(x, p, lastById)).join('') ||
-    `<tr><td colspan="9" class="empty">${esc(t('noPiecesMatch'))}</td></tr>`;
+    `<tr><td colspan="9" class="empty">${emptyState}</td></tr>`;
   $('#pieces-cards').innerHTML = pieces.map((x) => pieceCard(x, p, lastById)).join('') ||
-    `<p class="empty">${esc(t('noPiecesMatch'))}</p>`;
+    `<p class="empty">${emptyState}</p>`;
   const perDay = p.mode === 'gap' ? t('sessionSummary', { n: p.pieces.length, m: p.session_minutes })
     : t('perDayApprox', { x: piecesPerDay(p).toFixed(2) });
   $('#pieces-per-day').textContent = perDay;
@@ -987,6 +992,14 @@ function renderFooter() {
 }
 
 // ---------- inline editing (Enter saves, blur/Esc cancels) ----------
+// A piece just created opens its title, selected, on whichever layout
+// is showing — creating and naming are one gesture.
+function editPieceTitle(id) {
+  const cell = $$('[data-action="edit-text"][data-field="title"]')
+    .find((el) => el.dataset.id === id && el.offsetParent);
+  if (cell) { cell.scrollIntoView({ block: 'nearest' }); startTextEdit(cell, 'title', id); }
+}
+
 function startTextEdit(cell, field, id) {
   if (editRefused()) return;
   const p = prog(); const piece = p.pieces.find((x) => x.id === id);
@@ -1230,7 +1243,11 @@ document.addEventListener('click', async (e) => {
       try { localStorage.setItem('practiae:filter-tags-collapsed', filterTagsCollapsed ? '1' : '0'); } catch {}
       applyFilterTagsCollapsed();
       break;
-    case 'add-piece': mutate(() => { const np = blankPiece({ title: t('newPieceTitle'), rank: p.pieces.length, perc: 100 }); p.pieces.push(np); }); break;
+    case 'add-piece': {
+      const np = blankPiece({ title: t('newPieceTitle'), rank: p.pieces.length, perc: 100 });
+      mutate(() => { p.pieces.push(np); });
+      editPieceTitle(np.id);
+      break; }
     case 'insert-piece': {
       // Between two rows, not at the end of a hundred. A half rank puts
       // it under its neighbour and renumber() settles the integers; no
@@ -1241,9 +1258,7 @@ document.addEventListener('click', async (e) => {
       if (!above) break;
       const np = blankPiece({ title: t('newPieceTitle'), rank: above.rank + 0.5, perc: 100 });
       mutate(() => { p.pieces.push(np); });
-      const cell = $$('[data-action="edit-text"][data-field="title"]')
-        .find((el) => el.dataset.id === np.id && el.offsetParent);
-      if (cell) { cell.scrollIntoView({ block: 'nearest' }); startTextEdit(cell, 'title', np.id); }
+      editPieceTitle(np.id);
       break; }
     case 'delete-piece': if (confirm(t('deletePieceConfirm'))) mutate(() => {
       p.pieces = p.pieces.filter((x) => x.id !== id);
