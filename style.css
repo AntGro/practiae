@@ -634,3 +634,10 @@ table.drag-ghost-table { border-collapse: collapse; background: var(--surface); 
   .stepper button { width: 40px; height: 40px; }
   .day-name-field input { min-height: 44px; }
 }
+
+/* Drive boot: progress instead of the static Local shell. */
+body.booting main, body.booting .mobile-bar { visibility: hidden; }
+.boot-loading { display: flex; align-items: center; justify-content: center; gap: .6rem;
+  padding: 4rem 1rem; color: var(--muted); font-weight: 600; }
+.boot-loading svg, #save-status[data-state="saving"] svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

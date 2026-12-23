@@ -1245,7 +1245,7 @@ try {
   await page.locator('.row [data-action="add-piece"]').click();
   await page.keyboard.press('Escape'); // title edit opens on create
   await page.locator('#pieces-body tr').first().hover();
-  await page.locator('#pieces-body tr').first().locator('.insert-piece').click();
+  await page.locator('#pieces-body tr').first().locator('.insert-piece:not(.insert-before)').click();
   check('insert puts a tagless piece between two rows, title editing',
     (await page.locator('#pieces-body tr[data-piece-id]').count()) === 3 &&
     (await page.evaluate(() => document.activeElement?.value)) === 'New piece' &&
