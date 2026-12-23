@@ -190,6 +190,7 @@ textarea { width: 100%; }
 .pieces-table tbody tr:last-child td:first-child { border-bottom-left-radius: var(--radius); }
 .pieces-table tbody tr:last-child td:last-child { border-bottom-right-radius: var(--radius); }
 .table-scroll:has(.pieces-table) { padding-bottom: 12px; margin-bottom: -12px; }
+.pieces-table.gap-mode th[data-i18n="thDays"], .pieces-table.gap-mode td.days-cell { display: none; }
 .pieces-table input[type="range"] { width: 110px; vertical-align: middle; }
 /* Slider + its % stay on one line (table cell and mobile card alike). */
 .perc-wrap { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
