@@ -79,6 +79,7 @@ export const STRINGS = {
   statusSavedLocally: { en: 'Saved locally', fr: 'Enregistré localement', es: 'Guardado localmente' },
   statusSavedToDrive: { en: 'Saved to Google Drive', fr: 'Enregistré dans Google Drive', es: 'Guardado en Google Drive' },
   statusSignedOut: { en: 'Signed out of Drive', fr: 'Déconnecté de Drive', es: 'Sesión de Drive cerrada' },
+  statusConnectingDrive: { en: 'Connecting to Google Drive…', fr: 'Connexion à Google Drive…', es: 'Conectando con Google Drive…' },
   statusSigningIn: { en: 'Signing in to Google Drive…', fr: 'Connexion à Google Drive…', es: 'Iniciando sesión en Google Drive…' },
   statusUpdatedFromDrive: { en: 'Updated from Drive', fr: 'Mis à jour depuis Drive', es: 'Actualizado desde Drive' },
   statusCreatedInDrive: { en: 'Created practiae.json in Drive', fr: 'practiae.json créé dans Drive', es: 'practiae.json creado en Drive' },

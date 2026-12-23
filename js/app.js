@@ -75,7 +75,7 @@ function setStatus(state, detail = '') {
     const drive = mode === 'drive' && !DEMO;
     let icon = '';
     let text;
-    if (state === 'saving') { icon = 'loader-circle'; text = t('statusSaving'); }
+    if (state === 'saving') { icon = 'loader-circle'; text = detail || t('statusSaving'); }
     else if (state === 'error') { icon = 'circle-alert'; text = t('saveFailed', { detail }); }
     // Read-only is a state, not a failed save: the banner carries the
     // explanation, the badge just names the state.
@@ -1340,6 +1340,10 @@ document.addEventListener('click', async (e) => {
     case 'delete-group': mutate(() => { p[el.dataset.kind].splice(+el.dataset.index, 1); }); break;
     case 'sign-out-drive': clearDriveToken(); clearDriveMirror(); clearDrivePending(); browsingProgramId = null; if (mode === 'drive') await switchMode('local'); setStatus('saved', t('statusSignedOut')); break;
     case 'retry-drive': {
+      // Progress, immediately: the reconnect can redirect away or
+      // take seconds, and a dead button reads as a dead click.
+      el.disabled = true; el.textContent = t('statusConnectingDrive');
+      setStatus('saving', t('statusConnectingDrive'));
       // From the read-only mirror, a plain switchMode would load
       // the mirror again (load() prefers it over navigating away)
       // and Retry would loop forever — reconnect() forces the
@@ -1354,6 +1358,7 @@ document.addEventListener('click', async (e) => {
           if (remote) adoptDriveDoc(remote);
           hideDriveError();
         } catch (e) { if (adapter === drive) setStatus('error', String(e.message || e)); }
+        el.disabled = false; el.textContent = t('retryDrive');
         break;
       }
       hideDriveError(); const err = await switchMode('drive');
@@ -1568,6 +1573,21 @@ async function boot() {
   $('#drive-account-row').style.display = (mode === 'drive' && !DEMO) ? '' : 'none';
   $('#setting-theme').value = getTheme();
   $('#setting-language').value = getLang();
+  // Drive boot takes network time, and the static shell defaults to
+  // Local with empty programs — showing it reads as a fall into local
+  // mode (the owner's Retry screenshots). Name the mode, hide the
+  // shell, show the connection instead.
+  let bootLoading = null;
+  if (mode === 'drive' && !DEMO) {
+    syncModeLabel();
+    setStatus('saving', t('statusConnectingDrive'));
+    bootLoading = document.createElement('div');
+    bootLoading.className = 'boot-loading';
+    bootLoading.setAttribute('role', 'status');
+    bootLoading.innerHTML = `${lucideIcon('loader-circle', 22)}<span>${esc(t('statusConnectingDrive'))}</span>`;
+    document.querySelector('main')?.before(bootLoading);
+    document.body.classList.add('booting');
+  }
   try {
     if (mode === 'drive' && !DEMO) {
       adapter = makeDriveAdapter();
@@ -1595,6 +1615,7 @@ async function boot() {
     } catch { doc = normaliseDoc({ programs: [blankProgram({ name: 'Toutes les pièces' })] }); }
     await adapter.save(doc);
   }
+  bootLoading?.remove(); document.body.classList.remove('booting');
   if (heroLocalSwitch) await switchMode('local');
   syncModeLabel();
   setRoutineView(routineView);
