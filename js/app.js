@@ -232,8 +232,8 @@ function pieceRow(x, prog, lastById, isFirst = false) {
         <span class="perc-val">${freqLabel(x.perc, prog.num_days)}</span></span>`;
   // Fixed days are ignored in gap mode (a gap schedule has no fixed
   // program days), so the Days button is hidden there.
-  const daysCell = prog.mode === 'gap' ? '<td></td>'
-    : `<td><button class="btn small" data-action="edit-days" data-id="${esc(x.id)}">${esc(daysLabel)}</button></td>`;
+  const daysCell = prog.mode === 'gap' ? '<td class="days-cell"></td>'
+    : `<td class="days-cell"><button class="btn small" data-action="edit-days" data-id="${esc(x.id)}">${esc(daysLabel)}</button></td>`;
   return `<tr data-piece-id="${esc(x.id)}">
     <td class="rank">${x.rank + 1}${isFirst ? `<button class="insert-piece insert-before" data-action="insert-piece" data-where="before" data-id="${esc(x.id)}" aria-label="${esc(t('insertPieceBeforeAria'))}" title="${esc(t('insertPieceBeforeAria'))}">${lucideIcon('plus', 13)}</button>` : ''}<button class="insert-piece" data-action="insert-piece" data-id="${esc(x.id)}" aria-label="${esc(t('insertPieceAria'))}" title="${esc(t('insertPieceAria'))}">${lucideIcon('plus', 13)}</button></td>
     <td class="editable" data-action="edit-text" data-field="title" data-id="${esc(x.id)}" title="${esc(t('editTitle'))}">${esc(x.title) || `<span class="muted">${esc(t('untitled'))}</span>`}</td>
@@ -576,6 +576,9 @@ function syncModeUI(p) {
   const isGap = p.mode === 'gap';
   $('#hide-zero-wrap').hidden = isGap;
   $('#freq-header').textContent = isGap ? t('gapHeader') : t('freqHeader');
+  // Fixed days mean nothing in gap mode, so the whole column goes,
+  // header included — an empty Days column reads as a broken control.
+  document.querySelector('.pieces-table')?.classList.toggle('gap-mode', isGap);
   $('#pieces-hint').textContent = isGap ? t('hintGap') : t('hintFrequency');
   $$('[data-action="generate"]').forEach((b) => {
     b.textContent = isGap ? t('generateSession') : t('generateRoutine');
