@@ -1128,7 +1128,8 @@ try {
   await page.waitForSelector('.edit-duration-min', { timeout: 5000 });
   await page.locator('.edit-duration-min').fill('2');
   await page.locator('.edit-duration-sec').fill('20');
-  await page.locator('.edit-duration-sec').press('Enter');
+  // Tab out of the pair commits (it used to blur-cancel and lose the edit).
+  await page.locator('.edit-duration-sec').press('Tab');
   await page.waitForTimeout(300);
   check('duration edit with min/sec boxes saves as 2:20',
     (await page.locator('#pieces-body tr').first().locator('td[data-field="duration_min"]').textContent())?.trim() === '2:20');
