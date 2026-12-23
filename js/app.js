@@ -1011,6 +1011,22 @@ function startTextEdit(cell, field, id) {
   // under the cursor between mousedown and mouseup and swallow the click
   // that caused the blur, so just put the cell back as it was.
   const cancel = () => { if (done) return; done = true; cell.innerHTML = originalHTML; };
+  // Tab is a deliberate commit everywhere, spreadsheet-style: save,
+  // then open the next editable field in this layout (title, composer,
+  // duration, then the next piece), Shift-Tab the previous. The save
+  // re-renders, so the target is remembered by field and piece and
+  // found again. At either end it simply saves and stays.
+  const tabCommit = (save, shift) => {
+    const container = cell.closest('#pieces-body, #pieces-cards');
+    const fields = container ? [...container.querySelectorAll('[data-action="edit-text"]')] : [];
+    const target = fields[fields.indexOf(cell) + (shift ? -1 : 1)];
+    const where = target && { field: target.dataset.field, id: target.dataset.id, cards: container.id === 'pieces-cards' };
+    save();
+    if (!where) return;
+    const next = [...document.querySelectorAll(`#${where.cards ? 'pieces-cards' : 'pieces-body'} [data-action="edit-text"]`)]
+      .find((el) => el.dataset.field === where.field && el.dataset.id === where.id);
+    if (next) { next.scrollIntoView({ block: 'nearest' }); startTextEdit(next, where.field, where.id); }
+  };
   if (field === 'duration_min') {
     // Two boxes (minutes + seconds), like Flask — a single "m:ss" text
     // entry was easy to mistype and awkward on a phone.
@@ -1025,25 +1041,13 @@ function startTextEdit(cell, field, id) {
     };
     // Enter in either box saves; Esc cancels. Blur cancels only when
     // focus leaves both boxes — tabbing min -> sec must not cancel.
-    // Tab out of the pair is a deliberate commit, not a blur: it saves
-    // and lands on the next control (the save re-renders, so the target
-    // is found again by action and piece).
+    // Tab out of the pair commits through tabCommit, above.
     [minInput, secInput].forEach((input) => {
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') save();
         if (e.key === 'Escape') cancel();
         if (e.key === 'Tab' && ((input === secInput && !e.shiftKey) || (input === minInput && e.shiftKey))) {
-          e.preventDefault();
-          const row = cell.closest('tr, .piece-card');
-          const focusables = row ? [...row.querySelectorAll('button, input')] : [];
-          const outside = focusables.filter((el) => !cell.contains(el));
-          const next = e.shiftKey
-            ? outside.filter((el) => el.compareDocumentPosition(cell) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)
-            : outside.find((el) => el.compareDocumentPosition(cell) & Node.DOCUMENT_POSITION_PRECEDING);
-          const target = next && { action: next.dataset.action, slider: next.dataset.pieceSlider };
-          save();
-          if (target?.action) $(`[data-action="${target.action}"][data-id="${id}"]`)?.focus();
-          else if (target?.slider) $(`[data-piece-slider="${id}"]`)?.focus();
+          e.preventDefault(); tabCommit(save, e.shiftKey);
         }
         e.stopPropagation();
       });
@@ -1060,7 +1064,12 @@ function startTextEdit(cell, field, id) {
     const v = input.value.trim();
     mutate(() => { piece[field] = v; });
   };
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') cancel(); e.stopPropagation(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') save();
+    if (e.key === 'Escape') cancel();
+    if (e.key === 'Tab') { e.preventDefault(); tabCommit(save, e.shiftKey); }
+    e.stopPropagation();
+  });
   input.addEventListener('blur', cancel);
 }
 // Tags editor (Notion-style): a dialog listing the program's tags with a
