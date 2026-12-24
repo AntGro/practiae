@@ -365,8 +365,9 @@ const ACTIONS = [
     async run(page, snap) {
       const id = pick(snap.visiblePieceIds);
       const groupsBefore = snap.excl + snap.incl;
-      pendingDialog = { value: '' };
       await page.locator(btnSel(id, 'delete-piece')).first().click();
+      await page.waitForSelector('#ui-dialog[open]'); lastDialog = { type: 'confirm' };
+      await page.click('#ui-dialog-ok');
       return { predict: 'confirm accepted -> piece gone, groups pruned to >= 2 members',
         verify: (b, a) => pieceOf(a, id) ? 'piece still present after confirmed delete'
           : a.pieces !== b.pieces - 1 ? `pieces ${a.pieces}, expected ${b.pieces - 1}`
@@ -404,15 +405,18 @@ const ACTIONS = [
   { id: 'rename-program', when: () => true,
     async run(page, snap) {
       const name = 'Program ' + word();
-      pendingDialog = { value: name };
       await page.locator('[data-action="rename-program"]').click();
+      await page.waitForSelector('#ui-dialog[open]');
+      await page.locator('#ui-dialog-input').fill(name);
+      await page.click('#ui-dialog-ok');
       return { predict: `program renamed -> "${name}" (prompt accepted)`,
         verify: (b, a) => a.currentName !== name ? `program name is "${a.currentName}"` : null };
     } },
   { id: 'delete-program', when: (s) => s.programs > 1,
     async run(page, snap) {
-      pendingDialog = { value: '' };
       await page.locator('[data-action="delete-program"]').click();
+      await page.waitForSelector('#ui-dialog[open]');
+      await page.click('#ui-dialog-ok');
       return { predict: 'confirm accepted -> one fewer program, current switches',
         verify: (b, a) => a.programs !== b.programs - 1 ? `programs ${a.programs}, expected ${b.programs - 1}`
           : a.currentId === b.currentId ? 'current program id unchanged after delete' : null };
