@@ -533,7 +533,9 @@ body:has(.welcome-page) {
   .perc-val { font-weight: 600; min-width: 3.5ch; }
   .card-freq-hint { color: var(--muted); font-size: .85rem; }
   .card-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin: .25rem 0 .5rem; }
-  .card-meta { margin: .25rem 0; }
+  .card-meta { display: flex; gap: .5rem; align-items: stretch; margin: .25rem 0; }
+  .card-meta .days-btn { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; }
+  .card-meta .day-dots { width: auto; justify-content: center; }
   .card-actions { display: flex; gap: .5rem; margin-top: .6rem; }
   .card-actions .btn { flex: 1; min-width: 0; }
   /* Touch has no hover, so the card's + simply sits on its bottom edge,
