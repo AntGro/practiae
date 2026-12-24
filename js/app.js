@@ -280,9 +280,8 @@ function pieceCard(x, prog, lastById, isFirst = false) {
     </div>
     ${freqBlock}
     ${`<div class="card-tags editable" data-action="edit-tags" data-id="${esc(x.id)}">${tags || `<span class="muted">${esc(t('addTags'))}</span>`}</div>`}
-    <div class="card-meta"><button class="btn small" data-action="edit-text" data-field="duration_min" data-id="${esc(x.id)}">${formatDuration(x.duration_min) || esc(t('addDuration'))}</button></div>
+    <div class="card-meta"><button class="btn small" data-action="edit-text" data-field="duration_min" data-id="${esc(x.id)}">${formatDuration(x.duration_min) || esc(t('addDuration'))}</button>${daysBtn}</div>
     <div class="card-actions">
-      ${daysBtn}
       <button class="btn" data-action="edit-notes" data-id="${esc(x.id)}">${x.notes ? esc(t('notesBtn')) : esc(t('addNoteBtn'))}</button>
       <button class="btn danger" data-action="delete-piece" data-id="${esc(x.id)}" aria-label="${esc(t('deletePieceAria'))}">${esc(t('deleteBtn'))}</button>
     </div>
