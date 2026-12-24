@@ -830,4 +830,16 @@ check('versioning: VERSION, js/version.js and sw.js CACHE_VERSION agree', () => 
   assert.ok(sw.includes(`const CACHE_VERSION = 'practiae-${latest}'`), 'sw.js CACHE_VERSION derives from the app version');
 });
 
+check('ui: no raw browser prompt/confirm/alert anywhere', () => {
+  const files = [...readdirSync(new URL('../js', import.meta.url)),
+    ...readdirSync(new URL('../js/adapters', import.meta.url)).map((f) => 'adapters/' + f)]
+    .filter((f) => f.endsWith('.js'));
+  for (const f of files) {
+    const src = readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')
+      .replace(/\/\/[^\n]*/g, '');
+    assert.ok(!/(?<![\w.])(prompt|confirm|alert)\s*\(/.test(src),
+      `${f} uses a raw browser dialog; use uiDialog/uiConfirm/uiAlert`);
+  }
+});
+
 console.log(`\n${passed} tests passed`);
