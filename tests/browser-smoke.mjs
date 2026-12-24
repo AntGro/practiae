@@ -1531,7 +1531,6 @@ try {
   // ---- Delete my data (real app, not demo): confirm -> local copy gone,
   // back on the welcome page. Last check: it navigates away.
   const del = await browser.newPage();
-  del.on('dialog', (d) => d.accept());
   await del.goto(`${ROOT}app.html`, { waitUntil: 'networkidle' });
   await del.waitForSelector('#pieces-body tr', { timeout: 10000 });
   await del.click('.settings-gear');
@@ -1539,6 +1538,8 @@ try {
   check('delete: danger zone is visible in the real app',
     (await del.locator('#settings-dialog .delete-zone').isVisible()));
   await del.click('[data-action="delete-data"]');
+  await del.waitForSelector('#ui-dialog[open]');
+  await del.click('#ui-dialog-ok');
   await del.waitForURL('**/index.html', { timeout: 5000 });
   check('delete: data wiped and back on the welcome page',
     (await del.evaluate(() => localStorage.getItem('practiae-gdrive:v1') === null

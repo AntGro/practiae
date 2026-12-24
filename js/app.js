@@ -1223,11 +1223,47 @@ function showDriveError(detail) {
 }
 function hideDriveError() { const el = $('#drive-error'); if (el) el.hidden = true; }
 
+
+// One dialog for what prompt/confirm/alert used to do: the browser's
+// own "practiae.com says" box is off-brand, untranslated buttons and
+// all. Promise-based; Esc and backdrop behave as Cancel.
+function uiDialog({ title = '', message = '', input = null, confirmLabel, danger = false, cancel = true }) {
+  let dlg = $('#ui-dialog');
+  if (!dlg) {
+    dlg = document.createElement('dialog'); dlg.id = 'ui-dialog';
+    dlg.innerHTML = `<h3 id="ui-dialog-title"></h3><p id="ui-dialog-message"></p>
+      <input id="ui-dialog-input" type="text">
+      <div class="row ui-dialog-actions"><button class="btn" id="ui-dialog-cancel"></button>
+      <button class="btn primary" id="ui-dialog-ok"></button></div>`;
+    document.body.append(dlg);
+  }
+  return new Promise((resolve) => {
+    const titleEl = $('#ui-dialog-title'), msgEl = $('#ui-dialog-message'),
+      inputEl = $('#ui-dialog-input'), ok = $('#ui-dialog-ok'), cancelBtn = $('#ui-dialog-cancel');
+    titleEl.textContent = title; titleEl.hidden = !title;
+    msgEl.textContent = message; msgEl.hidden = !message;
+    inputEl.hidden = input == null; inputEl.value = input ?? '';
+    ok.textContent = confirmLabel || t('saveBtn');
+    ok.classList.toggle('danger', danger); ok.classList.toggle('primary', !danger);
+    cancelBtn.textContent = t('cancelBtn'); cancelBtn.hidden = !cancel;
+    let done = false;
+    const finish = (value) => { if (done) return; done = true; dlg.close(); resolve(value); };
+    ok.onclick = () => finish(input == null ? true : inputEl.value);
+    cancelBtn.onclick = () => finish(input == null ? false : null);
+    dlg.oncancel = () => finish(input == null ? false : null);
+    inputEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } };
+    dlg.showModal();
+    if (input != null) { inputEl.focus(); inputEl.select(); } else ok.focus();
+  });
+}
+const uiConfirm = (message, opts = {}) => uiDialog({ message, confirmLabel: opts.label || t('deleteBtn'), danger: true });
+const uiAlert = (message) => uiDialog({ message, confirmLabel: t('closeBtn'), cancel: false });
+
 // Delete my data (Settings danger zone): Drive file (if connected) and
 // the local copy, then back to the welcome page. Two-step confirm —
 // there is no account here, the data is the account.
 async function deleteMyData() {
-  if (!confirm(t('deleteDataConfirm'))) return;
+  if (!(await uiConfirm(t('deleteDataConfirm')))) return;
   try {
     if (mode === 'drive' && adapter.deleteData) await adapter.deleteData();
   } catch (e) { setStatus('error', t('deleteFailed', { detail: String(e.message || e) })); return; }
@@ -1262,14 +1298,14 @@ document.addEventListener('click', async (e) => {
       break;
     case 'add-program': { const np = blankProgram({ name: t('programN', { n: doc.programs.length + 1 }), order_index: doc.programs.length });
       filterTags = []; mutate(() => { doc.programs.push(np); doc.current_program_id = np.id; }); break; }
-    case 'rename-program': { const name = prompt(t('programNamePrompt'), p.name); if (name?.trim()) mutate(() => { p.name = name.trim(); }); break; }
+    case 'rename-program': { const name = await uiDialog({ title: t('programNamePrompt'), input: p.name }); if (name?.trim()) mutate(() => { p.name = name.trim(); }); break; }
     case 'duplicate-program': { const copy = JSON.parse(JSON.stringify(p));
       copy.id = uid(); copy.name = t('programCopy', { name: p.name }); copy.pieces.forEach((pc) => { pc.id = uid(); });
       // group ids must follow the new piece ids
       const oldToNew = new Map(p.pieces.map((pc, i) => [pc.id, copy.pieces[i].id]));
       for (const k of ['exclusion_groups', 'inclusion_groups']) copy[k] = p[k].map((g) => g.map((x) => oldToNew.get(x)).filter(Boolean));
       filterTags = []; mutate(() => { doc.programs.push(copy); doc.current_program_id = copy.id; }); break; }
-    case 'delete-program': if (doc.programs.length > 1 && confirm(t('deleteProgramConfirm', { name: p.name, n: p.pieces.length }))) {
+    case 'delete-program': if (doc.programs.length > 1 && await uiConfirm(t('deleteProgramConfirm', { name: p.name, n: p.pieces.length }))) {
       filterTags = []; mutate(() => { doc.programs = doc.programs.filter((x) => x.id !== p.id); doc.current_program_id = doc.programs[0].id; }); } break;
     case 'toggle-filter-tags':
       filterTagsCollapsed = !filterTagsCollapsed;
@@ -1293,7 +1329,7 @@ document.addEventListener('click', async (e) => {
       mutate(() => { p.pieces.push(np); });
       editPieceTitle(np.id);
       break; }
-    case 'delete-piece': if (confirm(t('deletePieceConfirm'))) mutate(() => {
+    case 'delete-piece': if (await uiConfirm(t('deletePieceConfirm'))) mutate(() => {
       p.pieces = p.pieces.filter((x) => x.id !== id);
       for (const k of ['exclusion_groups', 'inclusion_groups']) p[k] = p[k].map((g) => g.filter((x) => x !== id)).filter((g) => g.length >= 2);
     }); break;
@@ -1367,7 +1403,7 @@ document.addEventListener('click', async (e) => {
     case 'import-json': $('#import-file').click(); break;
     case 'start-group': groupDraft = { kind: el.dataset.kind, selected: new Set() }; renderGroups(); break;
     case 'cancel-group': groupDraft = { kind: null, selected: new Set() }; renderGroups(); break;
-    case 'save-group': if (groupDraft.selected.size < 2) { alert(t('pickTwoPieces')); break; }
+    case 'save-group': if (groupDraft.selected.size < 2) { await uiAlert(t('pickTwoPieces')); break; }
       mutate(() => { p[groupDraft.kind].push([...groupDraft.selected]); groupDraft = { kind: null, selected: new Set() }; }); break;
     case 'delete-group': mutate(() => { p[el.dataset.kind].splice(+el.dataset.index, 1); }); break;
     case 'sign-out-drive': clearDriveToken(); clearDriveMirror(); clearDrivePending(); browsingProgramId = null; if (mode === 'drive') await switchMode('local'); setStatus('saved', t('statusSignedOut')); break;
@@ -1525,7 +1561,7 @@ document.addEventListener('change', (e) => {
     const file = e.target.files[0];
     file.text().then((text) => {
       try { doc = normaliseDoc(JSON.parse(text)); filterTags = []; persist(); render(); }
-      catch { alert(t('invalidImport')); }
+      catch { uiAlert(t('invalidImport')); }
     });
     e.target.value = '';
   }
