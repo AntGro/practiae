@@ -225,7 +225,7 @@ textarea { width: 100%; }
 .tag-color-input::-webkit-color-swatch-wrapper { padding: 0; }
 .tag-color-input::-webkit-color-swatch { border: 1px solid var(--border); border-radius: 50%; }
 .tag-color-input::-moz-color-swatch { border: 1px solid var(--border); border-radius: 50%; }
-.tag-rename-input { font: inherit; font-size: .85rem; padding: .1rem .35rem; width: 9rem;
+.tag-rename-input { font: inherit; font-size: .85rem; padding: .1rem .35rem; width: 11rem;
   border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); color: var(--text); }
 .tag-reset-color { border: none; background: none; color: var(--muted); font-size: .75rem;
   cursor: pointer; text-decoration: underline; padding: 0; }
@@ -651,7 +651,7 @@ body.booting main, body.booting .mobile-bar { visibility: hidden; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .days-btn { padding: .35rem .5rem; }
-.days-cell { min-width: 10rem; }
-.day-dots { display: inline-flex; flex-wrap: wrap; gap: 3px; width: 9rem; vertical-align: middle; }
-.day-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
+.days-cell { min-width: 12rem; }
+.day-dots { display: inline-flex; flex-wrap: wrap; gap: 3px; width: 11rem; vertical-align: middle; }
+.day-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--border); }
 .day-dots i.on { background: var(--accent); }
