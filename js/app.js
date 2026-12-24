@@ -223,9 +223,20 @@ function daysButtonLabel(x) {
     ? t('daysFixed', { list: x.custom_days.map((d) => d + 1).join(', ') })
     : t('daysAny');
 }
+// Fixed days as a strip of cycle dots, filled where the piece sits:
+// the pattern reads at a glance and the column keeps one height
+// whatever the cycle. Exact numbers live in the tooltip and dialog.
+function daysButtonContent(x, prog) {
+  if (!x.custom_days?.length) return esc(t('daysAny'));
+  const fixed = new Set(x.custom_days);
+  return `<span class="day-dots" aria-hidden="true">${Array.from({ length: prog.num_days },
+    (_, d) => `<i class="${fixed.has(d) ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+function daysButton(x, prog, cls) {
+  return `<button class="${cls}" data-action="edit-days" data-id="${esc(x.id)}" title="${esc(daysButtonLabel(x))}" aria-label="${esc(daysButtonLabel(x))}">${daysButtonContent(x, prog)}</button>`;
+}
 
 function pieceRow(x, prog, lastById, isFirst = false) {
-  const daysLabel = daysButtonLabel(x);
   const tags = (x.tags || []).map((t) => `<span class="tag" style="--tag-color:${esc(colorOf(t))}">${esc(t)}</span>`).join(' ');
   const freqCell = prog.mode === 'gap' ? gapCell(x, lastById)
     : `<span class="perc-wrap"><input type="range" min="0" max="100" step="1" value="${x.perc}" data-piece-slider="${esc(x.id)}" aria-label="${esc(t('freqAria'))}">
@@ -233,7 +244,7 @@ function pieceRow(x, prog, lastById, isFirst = false) {
   // Fixed days are ignored in gap mode (a gap schedule has no fixed
   // program days), so the Days button is hidden there.
   const daysCell = prog.mode === 'gap' ? '<td class="days-cell"></td>'
-    : `<td class="days-cell"><button class="btn small" data-action="edit-days" data-id="${esc(x.id)}">${esc(daysLabel)}</button></td>`;
+    : `<td class="days-cell">${daysButton(x, prog, 'btn small days-btn')}</td>`;
   return `<tr data-piece-id="${esc(x.id)}">
     <td class="rank">${x.rank + 1}${isFirst ? `<button class="insert-piece insert-before" data-action="insert-piece" data-where="before" data-id="${esc(x.id)}" aria-label="${esc(t('insertPieceBeforeAria'))}" title="${esc(t('insertPieceBeforeAria'))}">${lucideIcon('plus', 13)}</button>` : ''}<button class="insert-piece" data-action="insert-piece" data-id="${esc(x.id)}" aria-label="${esc(t('insertPieceAria'))}" title="${esc(t('insertPieceAria'))}">${lucideIcon('plus', 13)}</button></td>
     <td class="editable" data-action="edit-text" data-field="title" data-id="${esc(x.id)}" title="${esc(t('editTitle'))}">${esc(x.title) || `<span class="muted">${esc(t('untitled'))}</span>`}</td>
@@ -252,14 +263,13 @@ function pieceRow(x, prog, lastById, isFirst = false) {
 // and these cards are shown instead: big title, full-width slider,
 // tap-to-edit (no double-click on touch), actions in one thumb row.
 function pieceCard(x, prog, lastById, isFirst = false) {
-  const daysLabel = daysButtonLabel(x);
   const tags = (x.tags || []).map((t) => `<span class="tag" style="--tag-color:${esc(colorOf(t))}">${esc(t)}</span>`).join(' ');
   const freqBlock = prog.mode === 'gap'
     ? `<div class="card-freq">${gapCell(x, lastById)}</div>`
     : `<label class="card-freq"><span class="perc-wrap"><input type="range" min="0" max="100" step="1" value="${x.perc}" data-piece-slider="${esc(x.id)}" aria-label="${esc(t('freqAria'))}">
       <span class="perc-val">${freqDays(x.perc, prog.num_days)} / ${prog.num_days}</span></span><span class="card-freq-hint">${esc(t('daysHint'))}</span></label>`;
   const daysBtn = prog.mode === 'gap' ? ''
-    : `<button class="btn" data-action="edit-days" data-id="${esc(x.id)}">${esc(daysLabel)}</button>`;
+    : daysButton(x, prog, 'btn days-btn');
   return `<article class="piece-card" data-piece-id="${esc(x.id)}">
     <div class="card-head">
       <div class="card-titles">
@@ -1508,7 +1518,8 @@ document.addEventListener('input', (e) => {
         : freqLabel(piece.perc, p.num_days);
     });
     $$(`[data-action="edit-days"][data-id="${piece.id}"]`).forEach((b) => {
-      b.textContent = daysButtonLabel(piece);
+      b.innerHTML = daysButtonContent(piece, p);
+      b.title = daysButtonLabel(piece); b.setAttribute('aria-label', b.title);
     });
     $('#pieces-per-day').textContent = t('perDayApprox', { x: piecesPerDay(p).toFixed(2) });
     persist();

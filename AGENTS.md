@@ -121,7 +121,14 @@ One failed poll may be a blip; a Drive 500 or a conflict is not read-only.
 - Escape every user field interpolated into HTML with `esc()`. Do not add
   inline `onclick` handlers; the content security policy blocks them and the
   delegated handler already owns clicks.
-- Inline edits save only on Enter or an explicit Save. Blur and Escape cancel.
+- Inline edits save only on Enter, Tab, or an explicit Save. Tab commits and
+  opens the next editable field (title, composer, duration, next piece);
+  blur and Escape cancel.
+- Never use the browser's raw `prompt`, `confirm`, or `alert`. Every
+  question, confirmation, and notice goes through `uiDialog()` /
+  `uiConfirm()` / `uiAlert()` in `js/app.js`, in the app's style and
+  language, with a danger button for deletions. A Node test rejects the
+  raw calls.
 - Guard mutating actions against duplicate invocation until the async work
   settles. Ask what a double click does before the first promise resolves.
 - Desktop tables and phone cards render the same data through the same

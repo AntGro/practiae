@@ -647,3 +647,9 @@ body.booting main, body.booting .mobile-bar { visibility: hidden; }
   padding: 4rem 1rem; color: var(--muted); font-weight: 600; }
 .boot-loading svg, #save-status[data-state="saving"] svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.days-btn { padding: .35rem .5rem; }
+.days-cell { min-width: 10rem; }
+.day-dots { display: inline-flex; flex-wrap: wrap; gap: 3px; width: 9rem; vertical-align: middle; }
+.day-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
+.day-dots i.on { background: var(--accent); }
