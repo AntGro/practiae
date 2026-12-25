@@ -1292,20 +1292,20 @@ try {
   // Settings: theme, language, and the demo's hidden delete zone.
   await page.click('.settings-gear');
   await page.waitForSelector('#settings-dialog[open]');
-  await page.locator('#setting-theme').selectOption('dark');
+  await page.locator('[data-action="set-theme"][data-value="dark"]').click();
   await page.waitForTimeout(100);
   check('settings: Dark theme sets data-theme="dark"',
     (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
-  await page.locator('#setting-theme').selectOption('system');
+  await page.locator('[data-action="set-theme"][data-value="system"]').click();
   await page.waitForTimeout(100);
   check('settings: System theme clears data-theme',
     (await page.evaluate(() => document.documentElement.dataset.theme)) === undefined);
-  await page.locator('#setting-language').selectOption('fr');
+  await page.locator('[data-action="set-language"][data-value="fr"]').click();
   await page.waitForTimeout(200);
   check('settings: French translates the sidebar and Generate',
     (await page.locator('.programs h2').textContent()) === 'Programmes' &&
     (await page.locator('.row [data-action="generate"]').textContent()) === 'Générer la routine');
-  await page.locator('#setting-language').selectOption('en');
+  await page.locator('[data-action="set-language"][data-value="en"]').click();
   await page.waitForTimeout(200);
   check('settings: back to English restores the labels',
     (await page.locator('.programs h2').textContent()) === 'Programs');
