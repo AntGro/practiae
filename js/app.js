@@ -1286,6 +1286,11 @@ async function deleteMyData() {
   location.href = 'index.html';
 }
 
+// Tapping the dimmed area around any dialog closes it, as Cancel
+// would; a backdrop click targets the dialog element itself.
+document.addEventListener('click', (e) => {
+  if (e.target instanceof HTMLDialogElement) e.target.close();
+});
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-action]');
   if (!el) return;
@@ -1456,10 +1461,12 @@ document.addEventListener('click', async (e) => {
       else $('#routine-view')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       break;
     case 'dismiss-drive-error': hideDriveError(); break;
-    case 'open-settings': { const dlg = $('#settings-dialog'); dlg.showModal();
+    case 'open-settings': { renderSettings(); const dlg = $('#settings-dialog'); dlg.showModal();
       // iOS focuses the first control, and a focused <select> opens
       // its picker unasked. Focus the dialog itself instead.
       dlg.focus(); break; }
+    case 'set-theme': setTheme(el.dataset.value); renderSettings(); break;
+    case 'set-language': setLang(el.dataset.value); render(); renderSettings(); break;
     case 'open-program-settings': renderProgramSettings(); $('#program-settings-dialog').showModal(); break;
     case 'cycle-step': setCycleDays(p.num_days + (+el.dataset.delta || 0)); break;
     case 'session-step': {
@@ -1593,11 +1600,22 @@ $('#notes-save')?.addEventListener('click', () => {
   mutate(() => { const piece = prog().pieces.find((x) => x.id === id); if (piece) piece.notes = $('#notes-text').value; });
   dlg.close();
 });
+function renderSettings() {
+  const account = (mode === 'drive' && !DEMO) ? `
+    <div class="setting-row" id="drive-account-row"><span>${esc(t('driveAccountLabel'))}</span>
+      <span class="settings-account"><strong>${esc(getStoredDriveEmail() || '—')}</strong>
+      <button class="btn small" data-action="sign-out-drive">${esc(t('signOutDrive'))}</button></span></div>` : '';
+  $('#settings-body').innerHTML = `
+    <div class="setting-row"><span>${esc(t('themeLabel'))}</span>
+      ${segmented('set-theme', getTheme(), [['system', t('themeSystem')], ['light', t('themeLight')], ['dark', t('themeDark')]])}</div>
+    <div class="setting-row"><span>${esc(t('languageLabel'))}</span>
+      ${segmented('set-language', getLang(), [['en', 'EN'], ['fr', 'FR'], ['es', 'ES']])}</div>
+    ${account}
+    <div class="row program-settings-foot"><button class="btn primary" data-action="close-dialog">${esc(t('doneBtn'))}</button></div>`;
+}
 // Settings: theme and language apply live and persist — no Save step.
   // The OAuth client id is not user-facing; a self-hoster overrides it
   // with ?client_id= (js/config.js).
-$('#setting-theme')?.addEventListener('change', (e) => { setTheme(e.target.value); });
-$('#setting-language')?.addEventListener('change', (e) => { setLang(e.target.value); render(); });
 // Tags dialog: live-apply toggles (a mutate() re-renders the background
 // list; the dialog rebuilds its own content so it stays open and in sync).
 $('#tags-dialog')?.addEventListener('click', (e) => {
@@ -1649,10 +1667,6 @@ async function boot() {
   });
   applyProgramsCollapsed();
   if (DEMO) document.body.classList.add('demo');
-  $('#setting-drive-account').textContent = getStoredDriveEmail() || '—';
-  $('#drive-account-row').style.display = (mode === 'drive' && !DEMO) ? '' : 'none';
-  $('#setting-theme').value = getTheme();
-  $('#setting-language').value = getLang();
   // Drive boot takes network time, and the static shell defaults to
   // Local with empty programs — showing it reads as a fall into local
   // mode (the owner's Retry screenshots). Name the mode, hide the
@@ -1674,7 +1688,6 @@ async function boot() {
       const remote = await adapter.load();
       doc = remote ? normaliseDoc(remote) : null;
       // The load may have just refreshed the cached account address.
-      $('#setting-drive-account').textContent = getStoredDriveEmail() || '—';
     } else {
       doc = normaliseDoc(await adapter.load());
     }

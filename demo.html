@@ -178,25 +178,7 @@
 
 <dialog id="settings-dialog" tabindex="-1">
   <h3 data-i18n="settingsTitle">Settings</h3>
-  <label class="setting-field"><span data-i18n="themeLabel">Theme</span>
-    <select id="setting-theme">
-      <option value="system" data-i18n="themeSystem">System</option>
-      <option value="light" data-i18n="themeLight">Light</option>
-      <option value="dark" data-i18n="themeDark">Dark</option>
-    </select>
-  </label>
-  <label class="setting-field"><span data-i18n="languageLabel">Language</span>
-    <select id="setting-language">
-      <option value="en">English</option>
-      <option value="fr">Français</option>
-      <option value="es">Español</option>
-    </select>
-  </label>
-  <div class="setting-field drive-only" id="drive-account-row"><span data-i18n="driveAccountLabel">Google Drive account</span><strong id="setting-drive-account">—</strong></div>
-  <div class="row">
-    <button class="btn drive-only" data-action="sign-out-drive" data-i18n="signOutDrive">Sign out of Drive</button>
-    <button class="btn" data-action="close-dialog" data-i18n="closeBtn">Close</button>
-  </div>
+  <div id="settings-body"></div>
   <div class="delete-zone">
     <h4 data-i18n="deleteDataTitle">Delete my data</h4>
     <p class="muted small" data-i18n="deleteDataHelp">Deletes all your Practiae data — the practiae.json file in your Drive (if connected) and the copy in this browser — then returns to the welcome page. This cannot be undone.</p>
