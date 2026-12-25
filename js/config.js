@@ -40,6 +40,3 @@ export function resolveClientId() {
     return localStorage.getItem('practiae:client_id') || DEFAULT_CLIENT_ID;
   } catch { return DEFAULT_CLIENT_ID; }
 }
-export function saveClientId(id) {
-  try { localStorage.setItem('practiae:client_id', id); } catch {}
-}

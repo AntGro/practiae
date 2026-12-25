@@ -5,7 +5,7 @@
 // One document-level click handler (data-action) — no per-element onclick.
 
 import { esc, uid, guard, download, clamp, formatDuration, freqDays, snapPerc, freqLabel, durationFromMinSec } from './utils.js';
-import { resolveClientId, saveClientId, SCHEMA_VERSION } from './config.js';
+import { resolveClientId, SCHEMA_VERSION } from './config.js';
 import { blankPiece, blankProgram, normaliseDoc, seedFromDefault, currentProgram,
   renumber, groupsAsRanks, generationPieces, piecesPerDay, convertMode, setCustomDays } from './store.js';
 import { buildSession, todayStr, dueLabel, lastPlayedById, playedIdsOn, formatDayLabel } from './session.js';
@@ -1487,7 +1487,6 @@ document.addEventListener('click', async (e) => {
     // Dialog Close/Cancel buttons (no inline onclick — those are blocked
     // by the CSP, see the dialogs in app.html).
     case 'close-dialog': el.closest('dialog')?.close(); break;
-    case 'save-settings': { const v = $('#setting-client-id').value.trim(); if (v) { saveClientId(v); clientId = v; } $('#settings-dialog').close(); break; }
   }
 });
 
@@ -1594,8 +1593,9 @@ $('#notes-save')?.addEventListener('click', () => {
   mutate(() => { const piece = prog().pieces.find((x) => x.id === id); if (piece) piece.notes = $('#notes-text').value; });
   dlg.close();
 });
-// Settings: theme and language apply live (and persist) — no Save step
-// for them; Save only stores the OAuth client id (see the delegation).
+// Settings: theme and language apply live and persist — no Save step.
+  // The OAuth client id is not user-facing; a self-hoster overrides it
+  // with ?client_id= (js/config.js).
 $('#setting-theme')?.addEventListener('change', (e) => { setTheme(e.target.value); });
 $('#setting-language')?.addEventListener('change', (e) => { setLang(e.target.value); render(); });
 // Tags dialog: live-apply toggles (a mutate() re-renders the background
@@ -1649,7 +1649,6 @@ async function boot() {
   });
   applyProgramsCollapsed();
   if (DEMO) document.body.classList.add('demo');
-  $('#setting-client-id').value = clientId;
   $('#setting-drive-account').textContent = getStoredDriveEmail() || '—';
   $('#drive-account-row').style.display = (mode === 'drive' && !DEMO) ? '' : 'none';
   $('#setting-theme').value = getTheme();

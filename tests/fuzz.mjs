@@ -86,7 +86,7 @@ async function snapshot(page) {
     const qa = (s) => [...document.querySelectorAll(s)];
     return {
       doc,
-      settingsFieldVisible: (() => { const el = q('#setting-client-id'); return el ? el.offsetParent !== null : false; })(),
+      settingsFieldVisible: (() => { const el = q('#drive-account-row'); return el ? el.offsetParent !== null : false; })(),
       programs: doc?.programs.length || 0,
       currentId: doc?.current_program_id,
       currentName: prog?.name,
@@ -682,30 +682,14 @@ const ACTIONS = [
         verify: (b, a) => JSON.stringify(a.doc) !== JSON.stringify(b.doc) ? 'document changed after invalid import'
           : !alertShown ? 'no alert was shown for invalid JSON' : null };
     } },
-  { id: 'settings-save', when: () => LOCAL,
-    async run(page, snap) {
-      const original = snap.clientId;
-      const fresh = `fuzz-${rint(1000, 9999)}.apps.googleusercontent.com`;
-      await page.locator('[data-action="open-settings"]').click();
-      await page.waitForSelector('#settings-dialog[open]');
-      await page.locator('#setting-client-id').fill(fresh);
-      await page.locator('[data-action="save-settings"]').click();
-      const saved = await page.evaluate((key) => localStorage.getItem(key), CLIENT_KEY);
-      // Restore the original id so later steps (and the user) are unaffected.
-      await page.locator('[data-action="open-settings"]').click();
-      await page.locator('#setting-client-id').fill(original || '');
-      await page.locator('[data-action="save-settings"]').click();
-      return { predict: `client id saved as "${fresh}", then restored`,
-        verify: () => saved !== fresh ? `stored client id is "${saved}"` : null };
-    } },
   { id: 'settings-demo', when: () => !LOCAL,
     async run(page, snap) {
       await page.locator('[data-action="open-settings"]').click();
       await page.waitForSelector('#settings-dialog[open]');
-      const visible = await page.locator('#setting-client-id').isVisible();
+      const visible = await page.locator('#drive-account-row').isVisible();
       await page.locator('#settings-dialog [data-action="close-dialog"]').click();
-      return { predict: 'in demo the client-id field is hidden (drive-only) and the dialog closes',
-        verify: (b, a) => visible ? 'client-id field is visible in demo mode'
+      return { predict: 'in demo the Drive account row is hidden and the dialog closes',
+        verify: (b, a) => visible ? 'Drive account row is visible in demo mode'
           : a.settingsOpen ? 'settings dialog did not close' : null };
     } },
   { id: 'reload', when: () => true,
