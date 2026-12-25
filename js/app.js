@@ -1602,16 +1602,15 @@ $('#notes-save')?.addEventListener('click', () => {
 });
 function renderSettings() {
   const account = (mode === 'drive' && !DEMO) ? `
-    <div class="setting-row" id="drive-account-row"><span>${esc(t('driveAccountLabel'))}</span>
-      <span class="settings-account"><strong>${esc(getStoredDriveEmail() || '—')}</strong>
-      <button class="btn small" data-action="sign-out-drive">${esc(t('signOutDrive'))}</button></span></div>` : '';
+    <div class="settings-account-block" id="drive-account-row"><span>${esc(t('driveAccountLabel'))}</span>
+      <div class="settings-account"><strong>${esc(getStoredDriveEmail() || '—')}</strong>
+      <button class="btn small" data-action="sign-out-drive">${esc(t('signOutDrive'))}</button></div></div>` : '';
   $('#settings-body').innerHTML = `
     <div class="setting-row"><span>${esc(t('themeLabel'))}</span>
       ${segmented('set-theme', getTheme(), [['system', t('themeSystem')], ['light', t('themeLight')], ['dark', t('themeDark')]])}</div>
     <div class="setting-row"><span>${esc(t('languageLabel'))}</span>
       ${segmented('set-language', getLang(), [['en', 'EN'], ['fr', 'FR'], ['es', 'ES']])}</div>
-    ${account}
-    <div class="row program-settings-foot"><button class="btn primary" data-action="close-dialog">${esc(t('doneBtn'))}</button></div>`;
+    ${account}`;
 }
 // Settings: theme and language apply live and persist — no Save step.
   // The OAuth client id is not user-facing; a self-hoster overrides it

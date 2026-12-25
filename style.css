@@ -332,8 +332,12 @@ textarea { width: 100%; }
 dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; max-width: 520px; width: calc(100% - 2rem); box-shadow: 0 16px 48px var(--shadow-color); }
 dialog::backdrop { background: rgba(0,0,0,.4); }
 body:has(dialog[open]) { overflow: hidden; }
-.settings-account { display: inline-flex; align-items: center; gap: .6rem; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
-.settings-account strong { overflow-wrap: anywhere; text-align: right; }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; }
+.dialog-head h3 { margin: 0; }
+.settings-account-block { padding: .65rem 0; border-bottom: 1px solid var(--border); }
+.settings-account-block > span { font-weight: 600; font-size: .95rem; }
+.settings-account { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin-top: .35rem; }
+.settings-account strong { overflow-wrap: anywhere; min-width: 0; }
 #ui-dialog { max-width: 420px; }
 #ui-dialog h3 { margin-top: 0; }
 #ui-dialog input { width: 100%; margin: .5rem 0; }
