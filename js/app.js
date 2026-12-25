@@ -1456,7 +1456,10 @@ document.addEventListener('click', async (e) => {
       else $('#routine-view')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       break;
     case 'dismiss-drive-error': hideDriveError(); break;
-    case 'open-settings': $('#settings-dialog').showModal(); break;
+    case 'open-settings': { const dlg = $('#settings-dialog'); dlg.showModal();
+      // iOS focuses the first control, and a focused <select> opens
+      // its picker unasked. Focus the dialog itself instead.
+      dlg.focus(); break; }
     case 'open-program-settings': renderProgramSettings(); $('#program-settings-dialog').showModal(); break;
     case 'cycle-step': setCycleDays(p.num_days + (+el.dataset.delta || 0)); break;
     case 'session-step': {
