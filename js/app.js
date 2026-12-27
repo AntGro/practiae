@@ -977,7 +977,7 @@ function renderGroups() {
 
 function render() {
   if (!doc) return;
-  renderPrograms(); renderPieces(); renderRoutine(); renderGroups(); renderFooter();
+  renderPrograms(); renderPieces(); renderRoutine(); renderGroups(); renderFooter(); syncModeLabel();
 }
 
 // DeLaClaw-style footer: a tech row (library size, storage backend)
@@ -1211,8 +1211,10 @@ async function switchMode(next) {
 }
 
 function syncModeLabel() {
-  const ml = $('#mode-label');
-  if (ml) ml.textContent = DEMO ? t('modeDemoSuffix') : mode;
+  // The top badge already names the mode; the foot only reassures
+  // Drive users where the data sits, and says nothing otherwise.
+  const mn = $('#mode-note');
+  if (mn) { mn.hidden = DEMO || mode !== 'drive'; mn.textContent = t('modeNote'); }
   // The installed PWA opens the app directly (no hero), so local mode
   // must offer the Drive connection in-app — the sidebar button is
   // that path. It exists only in local mode: Drive mode is already
