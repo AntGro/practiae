@@ -144,10 +144,10 @@ try {
   check('drive: app still usable in local mode after the failure',
     (await driveFail.textContent('#mode-badge'))?.includes('Local') &&
     (await driveFail.locator('#pieces-body tr').count()) === 98 &&
-    (await driveFail.locator('[data-action="retry-drive"]').count()) === 1);
+    (await driveFail.locator('#drive-error [data-action="retry-drive"]').count()) === 1);
   // Retry starts the redirect again; the simulated Google error brings
   // the app back with the banner up (via a full reload this time).
-  await driveFail.locator('[data-action="retry-drive"]').click();
+  await driveFail.locator('#drive-error [data-action="retry-drive"]').click();
   await driveFail.waitForSelector('#drive-error', { state: 'visible', timeout: 15000 });
   await driveFail.waitForSelector('#pieces-body tr', { timeout: 15000 });
   check('drive: retry re-shows the banner when sign-in fails again',
@@ -267,7 +267,7 @@ try {
     (await driveOk.evaluate(() => localStorage.getItem('practiae_drive_email'))) === 'fake@example.com');
   await driveOk.click('[data-action="open-settings"]');
   check('drive: settings shows the connected account',
-    (await driveOk.locator('#setting-drive-account').textContent()) === 'fake@example.com');
+    (await driveOk.locator('#drive-account-row strong').textContent()) === 'fake@example.com');
   await driveOk.click('#settings-dialog [data-action="close-dialog"]');
   const waitUploadCount = async (fake, page, n) => { for (let i = 0; i < 60 && fake.uploads.length < n; i++) await page.waitForTimeout(250); };
   fakeA.uploads.length = 0;
@@ -522,7 +522,7 @@ try {
   await expPage.waitForFunction(() => !document.querySelector('#drive-error')?.hidden, { timeout: 10000 }).catch(() => {});
   check('drive: expired session falls back read-only, banner says session expired',
     (await expPage.locator('#drive-error-detail').textContent() || '').includes('session expired'));
-  await expPage.click('[data-action="retry-drive"]');
+  await expPage.click('#drive-error [data-action="retry-drive"]');
   await expPage.waitForFunction(
     () => (document.querySelector('#mode-badge')?.textContent || '').includes('Google Drive')
       && document.querySelector('#drive-error')?.hidden,
@@ -567,7 +567,7 @@ try {
   await racePage.waitForFunction(() => !document.querySelector('#drive-error')?.hidden, { timeout: 10000 }).catch(() => {});
   check('drive: a mid-session 401 enters read-only in place',
     ((await racePage.locator('#drive-error-detail').textContent()) || '').includes('session expired'));
-  await racePage.click('[data-action="retry-drive"]'); // starts the held silent renewal
+  await racePage.click('#drive-error [data-action="retry-drive"]'); // starts the held silent renewal
   await racePage.waitForFunction(() => !!window.__heldCallback, { timeout: 10000 }).catch(() => {});
   const raceHeld = await racePage.evaluate(() => !!window.__heldCallback);
   check('drive: the renewal is actually held before the sign-out', raceHeld);
@@ -612,7 +612,7 @@ try {
   wedgeFake.failNextRequest();
   await wedgePage.click('.programs-add');
   await wedgePage.waitForFunction(() => !document.querySelector('#drive-error')?.hidden, { timeout: 10000 }).catch(() => {});
-  await wedgePage.click('[data-action="retry-drive"]');
+  await wedgePage.click('#drive-error [data-action="retry-drive"]');
   await wedgePage.waitForFunction(() => !!window.__heldCallback, { timeout: 10000 }).catch(() => {});
   const wedgeHeld = await wedgePage.evaluate(() => !!window.__heldCallback);
   check('drive: the never-release renewal is actually held', wedgeHeld);
@@ -739,6 +739,12 @@ try {
     (await offPage.locator('#drive-error').isVisible()) &&
     ((await offPage.locator('#drive-error-detail').textContent()) || '').includes('offline') &&
     ((await offPage.locator('#drive-error-detail').textContent()) || '').includes('Last synced'));
+  await offPage.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await offPage.waitForFunction(() => !document.querySelector('#readonly-bar')?.hidden, { timeout: 5000 }).catch(() => {});
+  check('offline: compact read-only bar follows the scroll, with Retry',
+    (await offPage.locator('#readonly-bar').isVisible()) &&
+    (await offPage.locator('#readonly-bar [data-action="retry-drive"]').isVisible()));
+  await offPage.evaluate(() => window.scrollTo(0, 0));
   await offPage.locator('#program-list .program-item').nth(1).click();
   check('offline: program switching still browses the cached document',
     (await offPage.locator('#program-list .program-item.active').textContent() || '').includes('Program 2') &&
@@ -842,7 +848,7 @@ try {
     (await authPage.locator('#pieces-body tr').count()) === 99 &&
     ((await authPage.locator('#drive-error-detail').textContent()) || '').includes('session expired') &&
     await authPage.evaluate(() => !!localStorage.getItem('practiae:drive-pending')));
-  await authPage.click('[data-action="retry-drive"]');
+  await authPage.click('#drive-error [data-action="retry-drive"]');
   await authPage.waitForFunction(
     () => document.querySelectorAll('#pieces-body tr').length === 99
       && document.querySelector('#drive-error')?.hidden === true
@@ -948,11 +954,11 @@ try {
   check('setting custom days updates the frequency',
     (await page.locator('#pieces-body .perc-val').first().textContent())?.trim() === '4 days' &&
     (await page.locator('.piece-card .perc-val').first().textContent())?.trim() === '4 / 8' &&
-    (await page.locator('#pieces-body [data-action="edit-days"]').first().textContent())?.trim() === 'Days 1, 2, 3, 8');
+    (await page.locator('#pieces-body [data-action="edit-days"]').first().getAttribute('title')) === 'Days 1, 2, 3, 8');
   await setCycleDays(page, '4');
   check('shrinking the cycle re-derives fixed-day frequency and label',
     (await page.locator('#pieces-body .perc-val').first().textContent())?.trim() === '3 days' &&
-    (await page.locator('#pieces-body [data-action="edit-days"]').first().textContent())?.trim() === 'Days 1, 2, 3');
+    (await page.locator('#pieces-body [data-action="edit-days"]').first().getAttribute('title')) === 'Days 1, 2, 3');
   await setCycleDays(page, '8');
   await page.locator('[data-piece-slider]').first().fill('50');
   check('moving the slider deactivates fixed days',
