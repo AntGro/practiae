@@ -363,6 +363,7 @@ body:has(dialog[open]) { overflow: hidden; }
   box-shadow: 0 4px 12px rgba(0, 0, 0, .08); }
 .readonly-bar[hidden] { display: none; }
 .readonly-bar .lucide-icon { display: block; }
+.drive-connect { display: inline-flex; align-items: center; gap: .45rem; }
 /* Demo mode: Drive controls are hidden — same UI otherwise. */
 body.demo .drive-only { display: none; }
 /* ... and there is no account to delete in a demo. */
