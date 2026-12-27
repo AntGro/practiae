@@ -52,7 +52,6 @@ let clientId = resolveClientId();
 let saveState = { state: 'saved', detail: '' };
 let generated = null; // { days, tagDistribution } in memory for current program
 let filterTags = [];
-let hideZero = false;
 let searchQuery = '';
 let routineDay = 0; // day-by-day routine view: which day is shown (mirrors prog.selected_day, which is saved)
 let routineProgId = null; // program routineDay was loaded from
@@ -550,7 +549,8 @@ function renderPieces() {
   if (!p) { $('#pieces-body').innerHTML = ''; $('#pieces-cards').innerHTML = ''; return; }
   const lastById = lastPlayedById(p.play_log);
   let pieces = [...p.pieces].sort((a, b) => a.rank - b.rank);
-  if (hideZero && p.mode === 'frequency') pieces = pieces.filter((x) => (x.perc || 0) > 0);
+  const hz = $('#hide-zero'); if (hz) hz.checked = !!p.hide_zero;
+  if (p.hide_zero && p.mode === 'frequency') pieces = pieces.filter((x) => (x.perc || 0) > 0);
   if (filterTags.length) pieces = pieces.filter((x) => filterTags.every((t) => (x.tags || []).includes(t)));
   if (searchQuery) pieces = pieces.filter((x) =>
     `${x.title} ${x.composer} ${(x.tags || []).join(' ')}`.toLowerCase().includes(searchQuery));
@@ -1553,7 +1553,7 @@ document.addEventListener('change', (e) => {
   // the picker is anchored to.
   const tc = e.target.closest('[data-tag-color]');
   if (tc) { setTagColor(tc.dataset.tagColor, tc.value); return; }
-  if (e.target.id === 'hide-zero') { hideZero = e.target.checked; renderPieces(); }
+  if (e.target.id === 'hide-zero') { const p = prog(); mutate(() => { p.hide_zero = e.target.checked; }); }
   if (e.target.id === 'tag-dist-mode') { chartMode = e.target.checked ? 'duration' : 'count'; renderRoutine(); }
   if (e.target.id === 'session-minutes') {
     const p = prog();
