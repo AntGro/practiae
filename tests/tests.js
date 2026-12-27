@@ -2,7 +2,7 @@
 // Generation is randomised (random start day, as in utils.py), so tests
 // assert invariants that hold on every run, over several repetitions.
 import assert from 'node:assert/strict';
-import { generateRoutine, pieceLabel, parseDayPattern, computeTagDistribution, tagColor, mixHex } from '../js/generate.js';
+import { generateRoutine, pieceLabel, parseDayPattern, computeTagDistribution, tagColor, mixHex, defaultTagShortName, tagShortName, sanitizeTagShortName, TAG_SHORT_NAME_MAX } from '../js/generate.js';
 import { tagChartHTML, tagChartLegendHTML, textOn } from '../js/chart.js';
 import { optimizeRoutine, analyseRoutine, generateOptimizedRoutine } from '../js/optimize.js';
 import { monLikeProgram } from './mon-like-program.mjs';
@@ -66,6 +66,29 @@ check('pieceLabel matches Piece.__str__ (Chap./Mod. + Répertoire)', () => {
   assert.equal(pieceLabel({ title: 'Étude', composer: 'Chopin', tags: ['Chap. III. Mod. 1'] }), '[III. 1] Étude, Chopin');
   assert.equal(pieceLabel({ title: 'X', composer: '', tags: ['Répertoire'] }), '[Rép] X');
   assert.equal(pieceLabel({ title: 'X', composer: 'Y', tags: [] }), 'X, Y');
+});
+
+check('tag short names: defaults, overrides, hidden, several chips', () => {
+  assert.equal(defaultTagShortName('Chap. III. Mod. 1'), 'III. 1');
+  assert.equal(defaultTagShortName('Répertoire'), 'Rép');
+  assert.equal(defaultTagShortName('Gammes'), '');
+  assert.equal(defaultTagShortName('Chap. III.'), '');
+  // Every nonblank tag chips, in tag order; a hidden default stays out.
+  assert.equal(pieceLabel({ title: 'X', composer: 'Y', tags: ['Gammes', 'Répertoire', 'Chap. I. Mod. 2'] },
+    { Gammes: 'Gam', 'Répertoire': '' }), '[Gam] [I. 2] X, Y');
+  assert.equal(pieceLabel({ title: 'X', tags: ['Gammes'] }), 'X');
+  assert.equal(tagShortName('Répertoire', { 'Répertoire': 'Rep!' }), 'Rep!');
+  // Brackets are chip syntax, never content; length is capped.
+  assert.equal(sanitizeTagShortName(' [a]  b '), 'a b');
+  assert.equal(sanitizeTagShortName('x'.repeat(40)).length, TAG_SHORT_NAME_MAX);
+});
+
+check('tag_short_names normalise: live tags only, sanitised, hidden kept', () => {
+  const p = normaliseProgram({ pieces: [{ title: 'A', tags: ['Gammes', 'Répertoire'] }],
+    tag_short_names: { Gammes: ' [Gam] ', 'Répertoire': '', Ghost: 'G', Bad: 3 } });
+  assert.deepEqual(p.tag_short_names, { Gammes: 'Gam', 'Répertoire': '' });
+  assert.deepEqual(blankProgram().tag_short_names, {});
+  assert.deepEqual(normaliseProgram({ pieces: [] }).tag_short_names, {});
 });
 
 check('parseDayPattern', () => {

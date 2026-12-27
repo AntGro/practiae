@@ -9,7 +9,7 @@ import { resolveClientId, SCHEMA_VERSION } from './config.js';
 import { blankPiece, blankProgram, normaliseDoc, seedFromDefault, currentProgram,
   renumber, groupsAsRanks, generationPieces, piecesPerDay, convertMode, setCustomDays } from './store.js';
 import { buildSession, todayStr, dueLabel, lastPlayedById, playedIdsOn, formatDayLabel } from './session.js';
-import { pieceLabel, tagColor, mixHex, parseDayPattern } from './generate.js';
+import { pieceLabel, tagColor, mixHex, parseDayPattern, defaultTagShortName, tagShortName, sanitizeTagShortName, TAG_SHORT_NAME_MAX } from './generate.js';
 import { generateOptimizedRoutine } from './optimize.js';
 import { createLocalAdapter, DEMO_BASE, clearLocalData } from './adapters/local.js';
 import { createDriveAdapter, getDriveToken, clearDriveToken, clearDriveEmail, clearDriveMirror, clearDrivePending, getStoredDriveEmail, driveRedirectPending } from './adapters/drive.js';
@@ -301,6 +301,9 @@ function colorOf(tag) {
   return tagColor(tag);
 }
 
+// A piece's routine label under its program's tag short names.
+const labelOf = (pc, p = prog()) => pieceLabel(pc, p?.tag_short_names);
+
 let editingTag = null; // tag being renamed in the filter panel
 let tagEditFocusPending = false;
 
@@ -328,6 +331,7 @@ function renderFilterTags(p) {
   $('#filter-tags').innerHTML = allTags.map((tag) => {
     if (tag === editingTag) return `<span class="filter-tag editing">
       <input type="text" class="tag-rename-input" value="${esc(tag)}" aria-label="${esc(t('tagNameAria'))}">
+      <span class="tag-short-wrap">[<input type="text" class="tag-short-input" maxlength="${TAG_SHORT_NAME_MAX}" value="${esc(tagShortName(tag, p.tag_short_names))}" placeholder="${esc(t('tagShortName'))}" aria-label="${esc(t('tagShortNameAria'))}" title="${esc(t('tagShortNameAria'))}">]</span>
       <button class="tag-mini-btn" data-action="confirm-tag-rename" aria-label="${esc(t('confirmRenameAria'))}">${lucideIcon('check', 13)}</button>
       <button class="tag-mini-btn" data-action="cancel-tag-rename" aria-label="${esc(t('cancelBtn'))}">${lucideIcon('x', 13)}</button>
       ${p.tag_colors?.[tag] ? `<button class="tag-reset-color" data-action="reset-tag-color" data-tag="${esc(tag)}">${esc(t('resetTagColor'))}</button>` : ''}
@@ -351,25 +355,96 @@ function cancelTagRename() {
   if (prog()) renderFilterTags(prog());
 }
 
-function renameTag(oldName, newName) {
-  const p = prog(); if (!p) return;
-  const name = String(newName || '').trim();
-  editingTag = null;
-  if (!name || name === oldName) { renderFilterTags(p); return; }
-  filterTags = filterTags.map((tg) => (tg === oldName ? name : tg));
-  mutate(() => {
-    for (const pc of p.pieces) {
-      if ((pc.tags || []).includes(oldName)) {
-        pc.tags = [...new Set(pc.tags.map((tg) => (tg === oldName ? name : tg)))];
-      }
-    }
-    // The colour follows the rename, unless the target tag already
-    // has one of its own (renaming onto an existing tag merges them).
-    if (p.tag_colors?.[oldName]) {
-      if (!p.tag_colors[name]) p.tag_colors[name] = p.tag_colors[oldName];
-      delete p.tag_colors[oldName];
-    }
+// Rewrite the pinned routine after a tag edit, so chips change now,
+// not at the next generation. Labels are snapshots with no piece ids
+// (frequency), so each piece contributes an old -> new label pair; an
+// old label two pieces would rewrite differently is ambiguous and is
+// left alone. Done keys follow their label. A label already stale
+// (title edited since generation) matches no pair and stays as it was.
+function rewriteRoutineLabels(p, before) {
+  const r = p.pinned_routine; if (!r) return;
+  const map = new Map(); const ambiguous = new Set();
+  p.pieces.forEach((pc, i) => {
+    const next = labelOf(pc, p);
+    if (map.has(before[i]) && map.get(before[i]) !== next) ambiguous.add(before[i]);
+    else map.set(before[i], next);
   });
+  for (const l of ambiguous) map.delete(l);
+  const swap = (l) => map.get(l) ?? l;
+  if (Array.isArray(r.data)) r.data = r.data.map((row) => (Array.isArray(row) ? row.map((c) => (c ? swap(c) : c)) : row));
+  if (Array.isArray(r.done)) {
+    r.done = [...new Set(r.done.map((k) => {
+      const m = /^(\d+)::(.*)$/s.exec(k);
+      return m ? `${m[1]}::${swap(m[2])}` : k;
+    }))];
+  }
+  if (pinnedPiece) pinnedPiece = swap(pinnedPiece);
+}
+
+// The tag chart's snapshot names its tags too: a rename renames (or,
+// onto an existing tag, merges by summing) its series.
+function renameInTagDistribution(p, oldName, name) {
+  const td = p.pinned_routine?.tag_distribution;
+  if (!td?.tags?.includes(oldName) || oldName === name) return;
+  const merge = td.tags.includes(name);
+  for (const key of ['by_count', 'by_duration']) {
+    if (!td[key]?.[oldName]) continue;
+    td[key][name] = merge && Array.isArray(td[key][name])
+      ? td[key][name].map((v, i) => v + (td[key][oldName][i] || 0))
+      : td[key][oldName];
+    delete td[key][oldName];
+  }
+  if (td.tag_colors?.[oldName]) {
+    if (!merge) td.tag_colors[name] = td.tag_colors[oldName];
+    delete td.tag_colors[oldName];
+  }
+  td.tags = [...new Set(td.tags.map((tg) => (tg === oldName ? name : tg)))].sort();
+}
+
+// One save for the whole edit row: name and short name together.
+// Only an override that differs from the (new) name's default is
+// stored — '' included, when the default would show a chip.
+function saveTagEdit(oldName, newName, shortRaw) {
+  const p = prog(); if (!p || !oldName) return;
+  const name = String(newName || '').trim();
+  const short = sanitizeTagShortName(shortRaw);
+  editingTag = null;
+  if (!name || (name === oldName && short === tagShortName(oldName, p.tag_short_names))) {
+    renderFilterTags(p); return;
+  }
+  const merging = name !== oldName && p.pieces.some((pc) => (pc.tags || []).includes(name));
+  const before = p.pieces.map((pc) => labelOf(pc, p));
+  mutate(() => {
+    if (name !== oldName) {
+      for (const pc of p.pieces) {
+        if ((pc.tags || []).includes(oldName)) {
+          pc.tags = [...new Set(pc.tags.map((tg) => (tg === oldName ? name : tg)))];
+        }
+      }
+      filterTags = [...new Set(filterTags.map((tg) => (tg === oldName ? name : tg)))];
+      // The colour follows the rename, unless the target tag already
+      // has one of its own (renaming onto an existing tag merges them).
+      if (p.tag_colors?.[oldName]) {
+        if (!p.tag_colors[name]) p.tag_colors[name] = p.tag_colors[oldName];
+        delete p.tag_colors[oldName];
+      }
+      renameInTagDistribution(p, oldName, name);
+    }
+    p.tag_short_names = { ...(p.tag_short_names || {}) };
+    delete p.tag_short_names[oldName];
+    // Merging: the target's own short name (or its default) wins, like
+    // its colour — the typed value belonged to the tag that went away.
+    if (!merging) {
+      if (short !== defaultTagShortName(name)) p.tag_short_names[name] = short;
+      else delete p.tag_short_names[name];
+    }
+    rewriteRoutineLabels(p, before);
+  });
+  // Read-only refused the mutate without a render: put the row back.
+  if (adapter?.readOnly) renderFilterTags(p);
+}
+function confirmTagEdit() {
+  saveTagEdit(editingTag, $('.tag-rename-input')?.value, $('.tag-short-input')?.value);
 }
 
 function setTagColor(tag, value) {
@@ -788,7 +863,7 @@ function renderRoutine() {
   const isGap = p.mode === 'gap';
   // Pieces by their routine label: the views style title/composer from
   // the piece's real fields and show its duration, not label text alone.
-  const pieceByLabel = new Map(p.pieces.map((pc) => [pieceLabel(pc), pc]));
+  const pieceByLabel = new Map(p.pieces.map((pc) => [labelOf(pc), pc]));
   const today = todayStr();
   // Gap mode: an item is done iff the play log has it for today (the log
   // is the record). Frequency mode reads the marks stored on the pinned
@@ -814,17 +889,28 @@ function renderRoutine() {
   const minutes = isGap
     ? (r.totalMinutes != null ? ` · ${r.totalMinutes} min` : '')
     : (freqMinutes > 0 ? ` · ${formatDuration(freqMinutes)}` : '');
-  // A piece label renders as a tag chip + title + a muted composer
+  // A piece label renders as tag chips + title + a muted composer
   // sub-line, from the piece's real fields (found by label) rather
   // than by splitting the label text.
   const labelHTML = (label) => {
     const pc = pieceByLabel.get(label);
-    const m = /^(\[[^\]]*\])\s+(.*)$/.exec(label);
-    const chipTag = pc ? (pc.tags || []).find((tg) => (tg.startsWith('Chap.') && tg.includes('Mod.')) || tg === 'Répertoire') : null;
-    const chip = m ? `<span class="cell-tag"${chipTag ? ` style="--tag-color:${esc(colorOf(chipTag))}"` : ''}>${esc(m[1])}</span> ` : '';
-    if (!pc?.title) return chip + esc(m ? m[2] : label);
-    const composer = pc.composer ? `<span class="piece-composer">${esc(pc.composer)}</span>` : '';
-    return `${chip}<span class="piece-title">${esc(pc.title)}</span>${composer}`;
+    if (pc) {
+      // Chips render live from the piece's tags, each in its tag's
+      // colour — a short name or colour edit shows without regenerating.
+      const chips = (pc.tags || []).map((tg) => {
+        const short = tagShortName(tg, p.tag_short_names);
+        return short ? `<span class="cell-tag" style="--tag-color:${esc(colorOf(tg))}">[${esc(short)}]</span> ` : '';
+      }).join('');
+      const composer = pc.composer ? `<span class="piece-composer">${esc(pc.composer)}</span>` : '';
+      return `${chips}<span class="piece-title">${esc(pc.title || '')}</span>${composer}`;
+    }
+    // Snapshot with no live piece (deleted, or title edited since
+    // generation): leading [chips] parse as they were written, neutral.
+    let rest = label; let chips = '';
+    for (let m; (m = /^(\[[^\]]+\])\s+(\S.*)$/s.exec(rest)); ) {
+      chips += `<span class="cell-tag">${esc(m[1])}</span> `; rest = m[2];
+    }
+    return chips + esc(rest);
   };
   // The same action sits above and below a long day list, so clearing
   // the day never means scrolling to the other end first.
@@ -868,7 +954,7 @@ function renderRoutine() {
     : tdRaw;
   if (td?.tags?.length) {
     // Durations by label, for the Duration view of the chart.
-    const durByLabel = new Map(p.pieces.map((pc) => [pieceLabel(pc), pc.duration_min || 0]));
+    const durByLabel = new Map(p.pieces.map((pc) => [labelOf(pc), pc.duration_min || 0]));
     const dayTotals = r.columns.map((_, d) => {
       const labels = r.data.map((row) => row[d]).filter(Boolean);
       return { pieces: labels.length, minutes: labels.reduce((s, l) => s + (durByLabel.get(l) || 0), 0) };
@@ -894,7 +980,7 @@ function renderRoutine() {
 // exclusion/inclusion groups. Clicking pins the highlight (touch has no
 // hover); Esc or clicking the same cell again clears the pin.
 function groupLabelMaps(p) {
-  const byId = new Map(p.pieces.map((pc) => [pc.id, pieceLabel(pc)]));
+  const byId = new Map(p.pieces.map((pc) => [pc.id, labelOf(pc)]));
   const build = (groups) => {
     const m = new Map();
     for (const g of groups || []) {
@@ -938,13 +1024,19 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && pinnedPiece) { pinnedPiece = null; applyHighlight(null); }
 });
 document.addEventListener('keydown', (e) => {
-  if (!e.target.classList?.contains('tag-rename-input')) return;
-  if (e.key === 'Enter') { e.preventDefault(); renameTag(editingTag, e.target.value); }
+  if (!e.target.classList?.contains('tag-rename-input')
+    && !e.target.classList?.contains('tag-short-input')) return;
+  if (e.key === 'Enter') { e.preventDefault(); confirmTagEdit(); }
   if (e.key === 'Escape') { e.preventDefault(); cancelTagRename(); }
   e.stopPropagation();
 });
 document.addEventListener('focusout', (e) => {
-  if (e.target.classList?.contains('tag-rename-input')) cancelTagRename();
+  if (!e.target.classList?.contains('tag-rename-input')
+    && !e.target.classList?.contains('tag-short-input')) return;
+  // Moving between the row's own fields (name, short name, buttons)
+  // is still the same edit; only leaving the row cancels.
+  if (e.relatedTarget?.closest?.('.filter-tag.editing')) return;
+  cancelTagRename();
 });
 // The rename row's own buttons must not blur the input first (blur
 // cancels the edit) — swallowing pointerdown keeps focus put and
@@ -959,7 +1051,7 @@ function renderGroups() {
   const renderList = (key, title) => {
     const groups = p[key];
     return `<section><h3>${esc(title)}</h3>
-      ${groups.length ? `<ul>${groups.map((g, i) => `<li>${g.map((id) => { const pc = p.pieces.find((x) => x.id === id); return esc(pc ? pieceLabel(pc) : id); }).join(' + ')}
+      ${groups.length ? `<ul>${groups.map((g, i) => `<li>${g.map((id) => { const pc = p.pieces.find((x) => x.id === id); return esc(pc ? labelOf(pc) : id); }).join(' + ')}
         <button class="btn small danger" data-action="delete-group" data-kind="${key}" data-index="${i}">${esc(t('deleteBtn'))}</button></li>`).join('')}</ul>`
       : `<p class="muted">${esc(t('groupsNone'))}</p>`}
       <button class="btn small" data-action="start-group" data-kind="${key}">${esc(key === 'exclusion_groups' ? t('addExclusion') : t('addInclusion'))}</button></section>`;
@@ -969,7 +1061,7 @@ function renderGroups() {
     const box = $('#group-draft');
     box.hidden = false;
     box.innerHTML = `<h3>${esc(groupDraft.kind === 'exclusion_groups' ? t('newExclusionGroup') : t('newInclusionGroup'))}</h3>
-      ${p.pieces.map((pc) => `<label class="draft-piece"><input type="checkbox" data-draft-piece="${esc(pc.id)}" ${groupDraft.selected.has(pc.id) ? 'checked' : ''}> ${esc(pieceLabel(pc))}</label>`).join('')}
+      ${p.pieces.map((pc) => `<label class="draft-piece"><input type="checkbox" data-draft-piece="${esc(pc.id)}" ${groupDraft.selected.has(pc.id) ? 'checked' : ''}> ${esc(labelOf(pc))}</label>`).join('')}
       <div class="row"><button class="btn primary" data-action="save-group">${esc(t('saveGroup'))}</button>
       <button class="btn" data-action="cancel-group">${esc(t('cancelBtn'))}</button></div>`;
   } else { $('#group-draft').hidden = true; $('#group-draft').innerHTML = ''; }
@@ -1170,7 +1262,7 @@ async function doGenerate(btn) {
       generated = gen;
       const maxRows = Math.max(0, ...gen.days.map((d) => d.length));
       const data = Array.from({ length: maxRows }, (_, r) =>
-        gen.days.map((day) => (day[r] ? pieceLabel(day[r]) : '')));
+        gen.days.map((day) => (day[r] ? pieceLabel(day[r], p.tag_short_names) : '')));
       mutate(() => {
         p.pinned_routine = { columns: p.day_names, indices: Array.from({ length: maxRows }, (_, i) => `${i + 1}.`), data, tag_distribution: gen.tagDistribution };
         p.is_routine_pinned = true;
@@ -1476,7 +1568,7 @@ document.addEventListener('click', async (e) => {
       if (mode !== 'drive' && err) showDriveError(err); break; }
     case 'toggle-programs': setProgramsCollapsed(!programsCollapsed); break;
     case 'edit-tag': editingTag = el.dataset.tag; tagEditFocusPending = true; renderFilterTags(prog()); break;
-    case 'confirm-tag-rename': renameTag(editingTag, $('.tag-rename-input')?.value); break;
+    case 'confirm-tag-rename': confirmTagEdit(); break;
     case 'cancel-tag-rename': cancelTagRename(); break;
     case 'reset-tag-color': resetTagColor(el.dataset.tag); break;
     case 'goto-routine':

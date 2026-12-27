@@ -24,6 +24,7 @@
 import { SCHEMA_VERSION } from './config.js';
 import { uid, snapPerc } from './utils.js';
 import { PLAY_LOG_DAYS, dayNumber, todayStr } from './session.js';
+import { sanitizeTagShortName } from './generate.js';
 
 export function blankPiece(over = {}) {
   return { id: uid(), rank: 0, title: '', composer: '', perc: 0, tags: [],
@@ -35,7 +36,7 @@ export function blankProgram(over = {}) {
     balance_by: 'pieces',
     mode: 'frequency', session_minutes: 60, play_log: [],
     selected_day: 0, hide_zero: false,
-    tag_colors: {},
+    tag_colors: {}, tag_short_names: {},
     order_index: 0, is_current: false, pieces: [],
     exclusion_groups: [], inclusion_groups: [],
     pinned_routine: null, is_routine_pinned: false, ...over };
@@ -110,6 +111,15 @@ export function normaliseProgram(raw, orderIndex = 0) {
   for (const [tag, value] of Object.entries(raw?.tag_colors || {})) {
     if (liveTags.has(tag) && typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value)) {
       p.tag_colors[tag] = value.toLowerCase();
+    }
+  }
+  // Tag short-name overrides: additive, no schema bump (older data
+  // simply has none). Live tags only, like the colours; '' is kept —
+  // it is the explicit "hide this chip", not an absence.
+  p.tag_short_names = {};
+  for (const [tag, value] of Object.entries(raw?.tag_short_names || {})) {
+    if (liveTags.has(tag) && typeof value === 'string') {
+      p.tag_short_names[tag] = sanitizeTagShortName(value);
     }
   }
   // Flask rank-groups -> id-groups, when the group entries are numbers.

@@ -44,16 +44,41 @@ export function tagColor(tag) {
   return FALLBACK_COLORS[h % FALLBACK_COLORS.length];
 }
 
-/** Display string for a piece, as in Piece.__str__. */
-export function pieceLabel(piece) {
+// Tag short names: the chip a tag shows in the routine, "[Rép]" style.
+// Two defaults are historical (the Flask Piece.__str__): chapter/module
+// tags abbreviate themselves and Répertoire is Rép; every other tag is
+// hidden until the user gives it a short name. A program may override
+// any tag (tag_short_names, see store.js) — presence is the override,
+// so '' explicitly hides a tag whose default would show.
+export const TAG_SHORT_NAME_MAX = 24;
+// Brackets are the label's own chip syntax, so a short name cannot
+// carry them; whitespace collapses so the chip stays one token run.
+export function sanitizeTagShortName(value) {
+  return String(value ?? '').replace(/[\[\]]/g, '').replace(/\s+/g, ' ')
+    .trim().slice(0, TAG_SHORT_NAME_MAX).trim();
+}
+export function defaultTagShortName(tag) {
+  if (tag === 'Répertoire') return 'Rép';
+  if (tag.startsWith('Chap.') && tag.includes('Mod.')) {
+    const parts = tag.split('. ');
+    // "Chap. III. Mod. 1" -> ["Chap", "III", "Mod", "1"]
+    const n = parts.length === 4 ? parseInt(parts[3], 10) : NaN;
+    if (Number.isFinite(n)) return `${parts[1]}. ${n}`;
+  }
+  return '';
+}
+export function tagShortName(tag, overrides = {}) {
+  return overrides && Object.hasOwn(overrides, tag)
+    ? sanitizeTagShortName(overrides[tag]) : defaultTagShortName(tag);
+}
+
+/** Display string for a piece: one [chip] per tag whose short name is
+ * nonblank, in tag order, then title and composer. */
+export function pieceLabel(piece, shortNames = {}) {
   let s = '';
   for (const tag of piece.tags || []) {
-    if (tag.startsWith('Chap.') && tag.includes('Mod.')) {
-      const parts = tag.split('. ');
-      // "Chap. III. Mod. 1" -> ["Chap", "III", "Mod", "1"]
-      if (parts.length === 4) { s += `[${parts[1]}. ${parseInt(parts[3], 10)}] `; break; }
-    }
-    if (tag === 'Répertoire') { s += '[Rép] '; }
+    const short = tagShortName(tag, shortNames);
+    if (short) s += `[${short}] `;
   }
   s += piece.title || '';
   if (piece.composer) s += `, ${piece.composer}`;

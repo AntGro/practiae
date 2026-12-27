@@ -442,11 +442,56 @@ try {
   await tagPage.waitForSelector('.routine-table', { timeout: 15000 });
   check('tags: the colour reaches the generated routine cell chips',
     (await tagPage.locator('.cell-tag[style*="ff0000"]', { hasText: '[Rép]' }).count()) > 0);
+  // Short names: tick a Gammes X piece done, then give the tag a short
+  // name — the pinned routine (labels and the done key) rewrites in
+  // place, no regeneration.
+  const gamTarget = await tagPage.evaluate(() => {
+    const part = (kind) => JSON.parse(localStorage.getItem(
+      Object.keys(localStorage).find((k) => k.includes(`:${kind}:`))));
+    const titles = part('pieces').pieces.filter((x) => (x.tags || []).includes('Gammes X')).map((x) => x.title);
+    const data = part('routine').routine.data;
+    for (let d = 0; d < data[0].length; d++) for (const row of data) {
+      if (row[d] && titles.some((t) => row[d].includes(t))) return { day: d, label: row[d] };
+    }
+    return null;
+  });
+  await tagPage.evaluate(({ day, label }) => {
+    document.querySelector(`[data-action="routine-day"][data-day="${day}"]`).click();
+    document.querySelector(`li[data-piece="${CSS.escape(label)}"]`).click();
+  }, gamTarget);
+  await tagPage.click('[data-action="edit-tag"][data-tag="Gammes X"]');
+  check('tags: short name starts blank for a tag with no default',
+    (await tagPage.locator('.tag-short-input').inputValue()) === '');
+  await tagPage.fill('.tag-short-input', 'Gam');
+  await tagPage.press('.tag-short-input', 'Enter');
+  check('tags: short name chips the pinned routine at once, done mark kept',
+    (await tagPage.locator('.routine-table .cell-tag', { hasText: '[Gam]' }).count()) > 0 &&
+    (await tagPage.locator('.day-list li.done .cell-tag', { hasText: '[Gam]' }).count()) > 0);
+  await tagPage.click('[data-action="edit-tag"][data-tag="Répertoire"]');
+  check('tags: the default short name is prefilled, editable',
+    (await tagPage.locator('.tag-short-input').inputValue()) === 'Rép');
+  // Moving between the row's fields must not cancel the edit.
+  await tagPage.click('.tag-rename-input');
+  await tagPage.click('.tag-short-input');
+  check('tags: focus moving inside the edit row keeps it open',
+    (await tagPage.locator('.tag-short-input').count()) === 1);
+  await tagPage.fill('.tag-short-input', '');
+  await tagPage.press('.tag-short-input', 'Enter');
+  check('tags: an emptied short name hides a default chip',
+    (await tagPage.locator('.cell-tag', { hasText: '[Rép]' }).count()) === 0);
+  await tagPage.setViewportSize({ width: 390, height: 844 });
+  await tagPage.click('[data-action="edit-tag"][data-tag="Gammes X"]');
+  check('tags: the edit row fits a 390px phone',
+    await tagPage.evaluate(() => document.documentElement.scrollWidth <= 390 &&
+      document.querySelector('.filter-tag.editing').getBoundingClientRect().right <= 390));
+  await tagPage.press('.tag-rename-input', 'Escape');
+  await tagPage.setViewportSize({ width: 1280, height: 800 });
   await tagPage.reload({ waitUntil: 'networkidle' });
   await tagPage.waitForSelector('#pieces-body tr', { timeout: 15000, state: 'attached' });
   check('tags: colour override persists across reload',
     (await tagPage.locator('#pieces-body .tag[style*="ff0000"]').count()) > 0 &&
-    (await tagPage.locator('[data-filter-tag="Gammes X"]').count()) === 1);
+    (await tagPage.locator('[data-filter-tag="Gammes X"]').count()) === 1 &&
+    (await tagPage.locator('.routine-table .cell-tag', { hasText: '[Gam]' }).count()) > 0);
   await tagPage.close();
 
   // Silent renewal (DeLaClaw's mechanism): with the account cached

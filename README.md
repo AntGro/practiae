@@ -145,6 +145,9 @@ phone test.
 - **Tag chart**: vertical stacked bars per day with a Pieces / Duration
   toggle and hover tooltips. Totals show pieces (or minutes), never the
   sum of tag occurrences.
+- **Tag short names**: each tag can carry the short name it shows as a
+  `[chip]` on routine pieces (empty hides it), edited beside its name and
+  colour in the tag panel and applied to the pinned routine immediately.
 - **Navigation**: the program list in the sidebar is the port of the
   Flask program tabs (switch, rename, duplicate, delete, add).
 
