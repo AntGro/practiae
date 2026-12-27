@@ -44,8 +44,13 @@ precise than any summary here. `docs/gap-scheduling.md` specifies gap mode.
   single path that sets or clears them and derives `perc` from their count;
   generation also applies the invariant defensively, so stale data cannot
   resurrect a contradictory slider value.
-- Pinned routine labels are generation snapshots. Later title or tag edits do
-  not rewrite label text; live tag-colour resolution is the one exception.
+- Pinned routine labels are generation snapshots. Later title edits do not
+  rewrite label text. Tag edits are the exception: a tag's name, colour and
+  short name (`tag_short_names`, the `[chip]` it shows in the routine;
+  presence is an override, `''` hides it, chapter/module and Répertoire
+  keep their historical defaults) apply at once — the save rewrites pinned
+  labels and done keys by old-to-new label pairs, skipping ambiguous ones,
+  and chips and colours resolve live at render.
 - `selected_day` and the current program are document state and sync through
   Drive. Theme, language, table versus day-by-day view, and collapsed panels
   are per-device preferences and stay out of the document.

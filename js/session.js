@@ -79,8 +79,8 @@ export function dueLabel(piece, lastDate, today) {
   return t('dueIn', { n: s.dueIn });
 }
 
-function unitName(unit) {
-  return unit.members.map((m) => pieceLabel(m)).join(' + ');
+function unitName(unit, shortNames) {
+  return unit.members.map((m) => pieceLabel(m, shortNames)).join(' + ');
 }
 
 // Inclusion groups collapse into units (union-find: a piece in several
@@ -163,11 +163,11 @@ export function buildSession(program, today = todayStr()) {
       if (bad) break;
     }
     if (bad) {
-      warnings.push(`"${unitName(u)}" can never be scheduled: its members must never share a day, but must always share one. Split one of the groups.`);
+      warnings.push(`"${unitName(u, program.tag_short_names)}" can never be scheduled: its members must never share a day, but must always share one. Split one of the groups.`);
       continue;
     }
     if (u.duration > cap) {
-      warnings.push(`"${unitName(u)}" (${u.duration} min) is longer than the session cap (${cap} min) and can never be scheduled.`);
+      warnings.push(`"${unitName(u, program.tag_short_names)}" (${u.duration} min) is longer than the session cap (${cap} min) and can never be scheduled.`);
       continue;
     }
     candidates.push(u);
@@ -213,7 +213,7 @@ export function buildSession(program, today = todayStr()) {
     date: today,
     columns: [formatDayLabel(today)],
     indices: pickedPieces.map((_, i) => `${i + 1}.`),
-    data: pickedPieces.map((p) => [pieceLabel(p)]),
+    data: pickedPieces.map((p) => [pieceLabel(p, program.tag_short_names)]),
     ids: pickedPieces.map((p) => [p.id]),
     tag_distribution: computeTagDistribution([pickedPieces]),
     totalMinutes: pickedPieces.reduce((s, p) => s + (+p.duration_min || 0), 0),
