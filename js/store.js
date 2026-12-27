@@ -34,7 +34,7 @@ export function blankProgram(over = {}) {
     day_names: Array.from({ length: 8 }, (_, i) => `Jour ${i + 1}`),
     balance_by: 'pieces',
     mode: 'frequency', session_minutes: 60, play_log: [],
-    selected_day: 0,
+    selected_day: 0, hide_zero: false,
     tag_colors: {},
     order_index: 0, is_current: false, pieces: [],
     exclusion_groups: [], inclusion_groups: [],
@@ -65,6 +65,7 @@ export function normaliseProgram(raw, orderIndex = 0) {
   p.session_minutes = Math.max(5, Math.min(480, +p.session_minutes || 60));
   // The day selected in the routine day view is document state, so the
   // phone and the laptop open the routine on the same day.
+  p.hide_zero = p.hide_zero === true;
   p.selected_day = Math.max(0, Math.min(p.num_days - 1, Math.round(+p.selected_day || 0)));
   if (!Array.isArray(p.day_names) || p.day_names.length !== p.num_days) {
     p.day_names = Array.from({ length: p.num_days }, (_, i) =>
