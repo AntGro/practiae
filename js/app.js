@@ -1446,6 +1446,7 @@ document.addEventListener('click', async (e) => {
     case 'retry-drive': {
       // Progress, immediately: the reconnect can redirect away or
       // take seconds, and a dead button reads as a dead click.
+      const retryHtml = el.innerHTML;
       el.disabled = true; el.textContent = t('statusConnectingDrive');
       setStatus('saving', t('statusConnectingDrive'));
       // From the read-only mirror, a plain switchMode would load
@@ -1462,7 +1463,7 @@ document.addEventListener('click', async (e) => {
           if (remote) adoptDriveDoc(remote);
           hideDriveError();
         } catch (e) { if (adapter === drive) setStatus('error', String(e.message || e)); }
-        el.disabled = false; el.textContent = t('retryDrive');
+        el.disabled = false; el.innerHTML = retryHtml;
         break;
       }
       hideDriveError(); const err = await switchMode('drive');
