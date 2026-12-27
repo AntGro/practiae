@@ -701,7 +701,8 @@ function syncFreqSliders() {
   });
   $$('[data-action="edit-days"]').forEach((b) => {
     const piece = p.pieces.find((x) => x.id === b.dataset.id);
-    if (piece) b.textContent = daysButtonLabel(piece);
+    if (piece) { b.innerHTML = daysButtonContent(piece, p);
+      b.title = daysButtonLabel(piece); b.setAttribute('aria-label', b.title); }
   });
   $('#pieces-per-day').textContent = t('perDayApprox', { x: piecesPerDay(p).toFixed(2) });
 }
@@ -1229,8 +1230,29 @@ function showDriveError(detail) {
   if (!el) return;
   $('#drive-error-detail').textContent = detail || '';
   el.hidden = false;
+  syncReadOnlyBar();
 }
-function hideDriveError() { const el = $('#drive-error'); if (el) el.hidden = true; }
+function hideDriveError() {
+  const el = $('#drive-error'); if (el) el.hidden = true;
+  syncReadOnlyBar();
+}
+// The full banner explains read-only once, at the top. It scrolls
+// away, and a dismissed banner is gone entirely, so a compact bar
+// takes over whenever the banner is not on screen: read-only must
+// never be something the user discovers by trying to edit.
+let driveBannerOnScreen = false;
+function syncReadOnlyBar() {
+  const bar = $('#readonly-bar'); const banner = $('#drive-error');
+  if (!bar) return;
+  bar.hidden = !(adapter?.readOnly && (banner?.hidden || !driveBannerOnScreen));
+}
+if (typeof IntersectionObserver !== 'undefined') {
+  const banner = $('#drive-error');
+  if (banner) new IntersectionObserver(([entry]) => {
+    driveBannerOnScreen = entry.isIntersecting;
+    syncReadOnlyBar();
+  }).observe(banner);
+}
 
 
 // One dialog for what prompt/confirm/alert used to do: the browser's
