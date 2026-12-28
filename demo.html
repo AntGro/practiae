@@ -42,10 +42,14 @@
 </header>
 
 <div id="drive-error" class="drive-error" role="alert" hidden>
-  <strong data-i18n="driveUnavailableTitle">Google Drive unavailable</strong>
+  <div class="drive-error-head">
+    <strong data-i18n="driveUnavailableTitle">Google Drive unavailable</strong>
+    <button class="btn icon-btn" data-action="dismiss-drive-error" data-i18n-aria-label="closeBtn" aria-label="Close"><span data-icon="x" data-size="16"></span></button>
+  </div>
   <span id="drive-error-detail" class="drive-error-detail"></span>
-  <button class="btn small drive-connect" data-action="retry-drive"><img src="icons/brand/googledrive.svg" width="18" height="18" alt=""><span data-i18n="connectBtn">Connect</span></button>
-  <button class="btn small" data-action="dismiss-drive-error" data-i18n-aria-label="closeBtn" aria-label="Close">×</button>
+  <div class="drive-error-actions">
+    <button class="btn small drive-connect" data-action="retry-drive"><img src="icons/brand/googledrive.svg" width="18" height="18" alt=""><span data-i18n="connectBtn">Connect</span></button>
+  </div>
 </div>
 <div id="readonly-bar" class="readonly-bar" role="status" hidden>
   <span data-icon="circle-alert" data-size="16"></span>
