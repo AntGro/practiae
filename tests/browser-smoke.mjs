@@ -1372,6 +1372,12 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('#pieces-body tr').length === 99, null, { timeout: 10000 });
   await page.click('#groups-box [data-action="start-group"][data-kind="exclusion_groups"]');
   await page.waitForSelector('#group-draft:not([hidden])');
+  await page.waitForTimeout(600); // the smooth scroll settles
+  check('groups: opening the picker scrolls it into view and focuses search',
+    await page.evaluate(() => {
+      const r = document.querySelector('#group-draft').getBoundingClientRect();
+      return r.top >= 0 && r.top < innerHeight && document.activeElement?.id === 'group-search';
+    }));
   check('groups: picker lists every piece',
     (await page.locator('#group-draft [data-draft-piece]').count()) === 99);
   check('groups: Save is disabled until 2 pieces are picked',

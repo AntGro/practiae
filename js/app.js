@@ -1580,7 +1580,12 @@ document.addEventListener('click', async (e) => {
       el.textContent = t('copiedBtn'); setTimeout(render, 1200); break; }
     case 'export-json': download(`${p.name.replace(/\s+/g, '_')}.json`, JSON.stringify(doc, null, 2)); break;
     case 'import-json': $('#import-file').click(); break;
-    case 'start-group': groupDraft = { kind: el.dataset.kind, selected: new Set() }; groupSearch = ''; renderGroups(); break;
+    case 'start-group': groupDraft = { kind: el.dataset.kind, selected: new Set() }; groupSearch = ''; renderGroups();
+      // The picker renders below both sections, often off screen:
+      // opening it without moving reads as a dead click. Bring it
+      // into view and put the cursor in its search field.
+      $('#group-draft')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('#group-search')?.focus({ preventScroll: true }); break;
     case 'cancel-group': groupDraft = { kind: null, selected: new Set() }; groupSearch = ''; renderGroups(); break;
     case 'save-group': if (groupDraft.selected.size < 2) { await uiAlert(t('pickTwoPieces')); break; }
       mutate(() => { p[groupDraft.kind].push([...groupDraft.selected]); groupDraft = { kind: null, selected: new Set() }; groupSearch = ''; }); break;
