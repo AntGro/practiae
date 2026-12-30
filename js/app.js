@@ -66,6 +66,8 @@ function doneSet(p) { return new Set(p?.pinned_routine?.done || []); }
 let chartMode = 'count'; // tag chart: 'count' (pieces) or 'duration' (minutes)
 let pinnedPiece = null; // routine cell highlight pinned by click (touch)
 let groupDraft = { kind: null, selected: new Set() };
+let groupSearch = ''; // group picker filter — view state, kept across re-renders
+let groupSearchFocusPending = false; // the picker re-renders on each keystroke; refocus like the tag editor does
 
 function setStatus(state, detail = '') {
   saveState = { state, detail };
@@ -1045,26 +1047,73 @@ document.addEventListener('pointerdown', (e) => {
   if (e.target.closest('.filter-tag.editing button')) e.preventDefault();
 });
 
+// One piece as the routine shows it: live tag chips in their colours,
+// the title, and the composer as a muted sub-line. Shared by the group
+// cards and the group picker so a piece reads the same everywhere.
+function pieceLineHTML(pc, p) {
+  const chips = (pc.tags || []).map((tg) => {
+    const short = tagShortName(tg, p.tag_short_names);
+    return short ? `<span class="cell-tag" style="--tag-color:${esc(colorOf(tg))}">[${esc(short)}]</span> ` : '';
+  }).join('');
+  const composer = pc.composer ? `<span class="piece-composer">${esc(pc.composer)}</span>` : '';
+  return `${chips}<span class="piece-title">${esc(pc.title || '')}</span>${composer}`;
+}
+
+// Tick/untick in the picker updates the count and the Save gate in
+// place — a full re-render per checkbox would lose the list's scroll
+// position and the search field's focus.
+function updateDraftBar() {
+  const n = groupDraft.selected.size;
+  const count = $('#group-draft .group-selected-count');
+  if (count) count.textContent = t('groupSelectedCount', { n });
+  const save = $('#group-draft [data-action="save-group"]');
+  if (save) save.disabled = n < 2;
+}
+
 function renderGroups() {
   const p = prog();
   if (!p) return;
   const renderList = (key, title) => {
     const groups = p[key];
-    return `<section><h3>${esc(title)}</h3>
-      ${groups.length ? `<ul>${groups.map((g, i) => `<li>${g.map((id) => { const pc = p.pieces.find((x) => x.id === id); return esc(pc ? labelOf(pc) : id); }).join(' + ')}
-        <button class="btn small danger" data-action="delete-group" data-kind="${key}" data-index="${i}">${esc(t('deleteBtn'))}</button></li>`).join('')}</ul>`
-      : `<p class="muted">${esc(t('groupsNone'))}</p>`}
-      <button class="btn small" data-action="start-group" data-kind="${key}">${esc(key === 'exclusion_groups' ? t('addExclusion') : t('addInclusion'))}</button></section>`;
+    const cards = groups.map((g, i) => `
+      <div class="group-card">
+        <div class="group-card-pieces">${g.map((id) => {
+          const pc = p.pieces.find((x) => x.id === id);
+          return `<div class="group-piece">${pc ? pieceLineHTML(pc, p) : esc(id)}</div>`;
+        }).join('')}</div>
+        <button class="btn icon-btn group-delete" data-action="delete-group" data-kind="${key}" data-index="${i}" aria-label="${esc(t('deleteGroupAria'))}" title="${esc(t('deleteGroupAria'))}">${lucideIcon('trash-2', 15)}</button>
+      </div>`).join('');
+    return `<section class="groups-section"><h3>${esc(title)}${groups.length ? ` <span class="groups-count">(${groups.length})</span>` : ''}</h3>
+      ${groups.length ? `<div class="group-cards">${cards}</div>` : `<p class="muted">${esc(t('groupsNone'))}</p>`}
+      <button class="btn" data-action="start-group" data-kind="${key}">${esc(key === 'exclusion_groups' ? t('addExclusion') : t('addInclusion'))}</button></section>`;
   };
   $('#groups-box').innerHTML = renderList('exclusion_groups', t('groupsExclusion')) + renderList('inclusion_groups', t('groupsInclusion'));
+  const box = $('#group-draft');
   if (groupDraft.kind) {
-    const box = $('#group-draft');
     box.hidden = false;
+    // Selected pieces stay listed even when the search filters them
+    // out, so a tick is never hidden from the person who made it.
+    const q = groupSearch.trim().toLowerCase();
+    const matches = (pc) => !q || `${pc.title} ${pc.composer} ${(pc.tags || []).join(' ')}`.toLowerCase().includes(q);
+    const visible = p.pieces.filter((pc) => groupDraft.selected.has(pc.id) || matches(pc));
+    const n = groupDraft.selected.size;
     box.innerHTML = `<h3>${esc(groupDraft.kind === 'exclusion_groups' ? t('newExclusionGroup') : t('newInclusionGroup'))}</h3>
-      ${p.pieces.map((pc) => `<label class="draft-piece"><input type="checkbox" data-draft-piece="${esc(pc.id)}" ${groupDraft.selected.has(pc.id) ? 'checked' : ''}> ${esc(labelOf(pc))}</label>`).join('')}
-      <div class="row"><button class="btn primary" data-action="save-group">${esc(t('saveGroup'))}</button>
-      <button class="btn" data-action="cancel-group">${esc(t('cancelBtn'))}</button></div>`;
-  } else { $('#group-draft').hidden = true; $('#group-draft').innerHTML = ''; }
+      <div class="group-draft-bar">
+        <input type="search" id="group-search" placeholder="${esc(t('searchPlaceholder'))}" aria-label="${esc(t('searchPlaceholder'))}" value="${esc(groupSearch)}">
+        <span class="group-selected-count">${esc(t('groupSelectedCount', { n }))}</span>
+        <span class="group-draft-actions"><button class="btn primary" data-action="save-group" ${n < 2 ? 'disabled' : ''}>${esc(t('saveGroup'))}</button>
+        <button class="btn" data-action="cancel-group">${esc(t('cancelBtn'))}</button></span>
+      </div>
+      <div class="group-draft-list">
+        ${visible.length ? visible.map((pc) => `<label class="draft-piece"><input type="checkbox" data-draft-piece="${esc(pc.id)}" ${groupDraft.selected.has(pc.id) ? 'checked' : ''}> <span class="draft-piece-text">${pieceLineHTML(pc, p)}</span></label>`).join('')
+        : `<p class="muted">${esc(t('noPiecesMatch'))}</p>`}
+      </div>`;
+    if (groupSearchFocusPending) {
+      groupSearchFocusPending = false;
+      const gs = $('#group-search');
+      if (gs) { gs.focus(); gs.setSelectionRange(gs.value.length, gs.value.length); }
+    }
+  } else { box.hidden = true; box.innerHTML = ''; }
 }
 
 function render() {
@@ -1531,10 +1580,10 @@ document.addEventListener('click', async (e) => {
       el.textContent = t('copiedBtn'); setTimeout(render, 1200); break; }
     case 'export-json': download(`${p.name.replace(/\s+/g, '_')}.json`, JSON.stringify(doc, null, 2)); break;
     case 'import-json': $('#import-file').click(); break;
-    case 'start-group': groupDraft = { kind: el.dataset.kind, selected: new Set() }; renderGroups(); break;
-    case 'cancel-group': groupDraft = { kind: null, selected: new Set() }; renderGroups(); break;
+    case 'start-group': groupDraft = { kind: el.dataset.kind, selected: new Set() }; groupSearch = ''; renderGroups(); break;
+    case 'cancel-group': groupDraft = { kind: null, selected: new Set() }; groupSearch = ''; renderGroups(); break;
     case 'save-group': if (groupDraft.selected.size < 2) { await uiAlert(t('pickTwoPieces')); break; }
-      mutate(() => { p[groupDraft.kind].push([...groupDraft.selected]); groupDraft = { kind: null, selected: new Set() }; }); break;
+      mutate(() => { p[groupDraft.kind].push([...groupDraft.selected]); groupDraft = { kind: null, selected: new Set() }; groupSearch = ''; }); break;
     case 'delete-group': mutate(() => { p[el.dataset.kind].splice(+el.dataset.index, 1); }); break;
     case 'sign-out-drive': clearDriveToken(); clearDriveMirror(); clearDrivePending(); browsingProgramId = null; if (mode === 'drive') await switchMode('local'); setStatus('saved', t('statusSignedOut')); break;
     case 'retry-drive': {
@@ -1657,11 +1706,12 @@ document.addEventListener('input', (e) => {
     return;
   }
   const dp = e.target.closest('[data-draft-piece]');
-  if (dp) { dp.checked ? groupDraft.selected.add(dp.dataset.draftPiece) : groupDraft.selected.delete(dp.dataset.draftPiece); }
+  if (dp) { dp.checked ? groupDraft.selected.add(dp.dataset.draftPiece) : groupDraft.selected.delete(dp.dataset.draftPiece); updateDraftBar(); }
 });
 document.addEventListener('input', (e) => {
   if (!doc) return;
   if (e.target.id === 'search-pieces') { searchQuery = e.target.value.trim().toLowerCase(); renderPieces(); }
+  if (e.target.id === 'group-search') { groupSearch = e.target.value; groupSearchFocusPending = true; renderGroups(); }
 });
 document.addEventListener('change', (e) => {
   if (!doc) return;

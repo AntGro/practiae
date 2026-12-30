@@ -349,6 +349,33 @@ body:has(dialog[open]) { overflow: hidden; }
 .ui-dialog-actions { justify-content: flex-end; margin-top: 1rem; }
 .btn.danger.primary, #ui-dialog-ok.danger { background: var(--danger, #b42318); border-color: transparent; color: var(--on-danger); }
 .draft-piece { display: block; margin: .25rem 0; }
+/* Groups: one card per group, one piece per line (chips + title +
+   composer, as in the routine), delete as a corner icon button. */
+.groups-section { margin-bottom: 1.25rem; }
+.groups-count { color: var(--muted); font-weight: 400; }
+.group-cards { display: flex; flex-direction: column; gap: .6rem; margin-bottom: .75rem; }
+.group-card { position: relative; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: .7rem 2.6rem .7rem .9rem; box-shadow: 0 1px 3px var(--shadow-color); }
+.group-piece { padding: .3rem 0; }
+.group-piece + .group-piece { border-top: 1px solid var(--border); }
+.group-delete { position: absolute; top: .45rem; right: .45rem; color: var(--danger); }
+/* Group picker: a sticky bar (search + live count + Save/Cancel) so
+   saving never means scrolling back through the whole piece list. */
+#group-draft { margin-top: 1rem; }
+.group-draft-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center;
+  gap: .6rem; flex-wrap: wrap; padding: .55rem .6rem; margin-bottom: .5rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 1px 3px var(--shadow-color); }
+.group-draft-bar input[type="search"] { flex: 1 1 10rem; min-width: 0; }
+.group-selected-count { color: var(--muted); font-size: .9rem; white-space: nowrap; }
+.group-draft-actions { display: inline-flex; gap: .5rem; margin-left: auto; }
+.group-draft-bar .btn:disabled { cursor: not-allowed; }
+.group-draft-list { max-height: 55vh; overflow-y: auto; padding-right: .25rem; }
+.group-draft-list .draft-piece { display: flex; align-items: flex-start; gap: .55rem;
+  padding: .45rem .5rem; margin: 0; border-radius: 6px; cursor: pointer; }
+.group-draft-list .draft-piece:hover { background: var(--surface2); }
+.group-draft-list .draft-piece input[type="checkbox"] { margin-top: .25rem; flex-shrink: 0; }
+.draft-piece-text { min-width: 0; }
 /* Settings dialog: one field per row, label above the control. */
 #settings-dialog .setting-field { display: block; margin: .75rem 0; }
 #settings-dialog .setting-field > span { display: block; margin-bottom: .25rem; }

@@ -150,6 +150,8 @@ export const STRINGS = {
   newExclusionGroup: { en: 'New exclusion group — tick at least 2 pieces, then Save', fr: 'Nouveau groupe d’exclusion — cochez au moins 2 pièces, puis Enregistrer', es: 'Nuevo grupo de exclusión: marca al menos 2 piezas y luego Guarda' },
   newInclusionGroup: { en: 'New inclusion group — tick at least 2 pieces, then Save', fr: 'Nouveau groupe d’inclusion — cochez au moins 2 pièces, puis Enregistrer', es: 'Nuevo grupo de inclusión: marca al menos 2 piezas y luego Guarda' },
   saveGroup: { en: 'Save group', fr: 'Enregistrer le groupe', es: 'Guardar grupo' },
+  deleteGroupAria: { en: 'Delete this group', fr: 'Supprimer ce groupe', es: 'Eliminar este grupo' },
+  groupSelectedCount: { en: 'Selected: {n}', fr: 'Sélection : {n}', es: 'Seleccionadas: {n}' },
   cancelBtn: { en: 'Cancel', fr: 'Annuler', es: 'Cancelar' },
   tagsFor: { en: 'Tags for {title}', fr: 'Étiquettes de {title}', es: 'Etiquetas de {title}' },
   noTagsYet: { en: 'No tags yet.', fr: 'Aucune étiquette pour l’instant.', es: 'Sin etiquetas todavía.' },

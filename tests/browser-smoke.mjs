@@ -1363,6 +1363,69 @@ try {
   check('settings: delete zone is hidden in demo mode',
     !(await page.locator('#settings-dialog .delete-zone').isVisible()));
   await page.locator('#settings-dialog [data-action="close-dialog"]').click();
+  // Groups: cards (one piece per line, icon delete), and a picker with
+  // search, a live selected count and Save gated on 2+ pieces. The
+  // demo seed has no groups, so this creates one and removes it. The
+  // flow above ends on the small test program — switch back to the
+  // full program first (98 seed pieces + the one added above = 99).
+  await page.click('#program-list [data-action="switch-program"]');
+  await page.waitForFunction(() => document.querySelectorAll('#pieces-body tr').length === 99, null, { timeout: 10000 });
+  await page.click('#groups-box [data-action="start-group"][data-kind="exclusion_groups"]');
+  await page.waitForSelector('#group-draft:not([hidden])');
+  check('groups: picker lists every piece',
+    (await page.locator('#group-draft [data-draft-piece]').count()) === 99);
+  check('groups: Save is disabled until 2 pieces are picked',
+    await page.locator('#group-draft [data-action="save-group"]').isDisabled() &&
+    ((await page.locator('.group-selected-count').textContent()) || '') === 'Selected: 0');
+  await page.locator('#group-search').fill('Casse-tête');
+  await page.waitForTimeout(200);
+  check('groups: picker search filters the list',
+    (await page.locator('#group-draft [data-draft-piece]').count()) === 1);
+  await page.locator('#group-draft [data-draft-piece]').check();
+  await page.waitForTimeout(100);
+  check('groups: the count follows the ticks and Save still waits for a second piece',
+    ((await page.locator('.group-selected-count').textContent()) || '') === 'Selected: 1' &&
+    await page.locator('#group-draft [data-action="save-group"]').isDisabled());
+  await page.locator('#group-search').fill('zzz-no-match');
+  await page.waitForTimeout(200);
+  check('groups: a selected piece stays visible under a non-matching search',
+    (await page.locator('#group-draft [data-draft-piece]').count()) === 1 &&
+    await page.locator('#group-draft [data-draft-piece]').isChecked());
+  await page.locator('#group-search').fill('');
+  await page.waitForFunction(() => document.querySelectorAll('#group-draft [data-draft-piece]').length === 99, null, { timeout: 5000 }).catch(() => {});
+  await page.locator('#group-draft .draft-piece', { hasText: "L'entraînement" })
+    .locator('[data-draft-piece]').check();
+  await page.waitForTimeout(100);
+  check('groups: the second tick enables Save',
+    ((await page.locator('.group-selected-count').textContent()) || '') === 'Selected: 2' &&
+    !(await page.locator('#group-draft [data-action="save-group"]').isDisabled()));
+  await page.evaluate(() => {
+    const bar = document.querySelector('.group-draft-bar');
+    window.scrollTo(0, window.scrollY + bar.getBoundingClientRect().top + 120);
+  });
+  await page.waitForTimeout(250);
+  const stickTops = await page.evaluate(() => ({
+    bar: document.querySelector('.group-draft-bar').getBoundingClientRect().top,
+    title: document.querySelector('#group-draft h3').getBoundingClientRect().top,
+  }));
+  check('groups: the picker bar sticks while scrolling',
+    stickTops.title < 0 && Math.abs(stickTops.bar) < 2, JSON.stringify(stickTops));
+  await page.click('#group-draft [data-action="save-group"]');
+  await page.waitForTimeout(300);
+  check('groups: a saved group renders as a card, one piece per line',
+    (await page.locator('#groups-box .group-card').count()) === 1 &&
+    (await page.locator('#groups-box .group-card .group-piece').count()) === 2);
+  check('groups: card pieces carry chips and titles, not a joined sentence',
+    ((await page.locator('#groups-box .group-card').textContent()) || '').includes('[III. 1]') &&
+    ((await page.locator('#groups-box .group-card').textContent()) || '').includes('Casse-tête') &&
+    !((await page.locator('#groups-box .group-card').textContent()) || '').includes(' + '));
+  check('groups: delete is an icon button in the card corner',
+    (await page.locator('#groups-box .group-card [data-action="delete-group"] svg').count()) === 1);
+  await page.click('#groups-box .group-card [data-action="delete-group"]');
+  await page.waitForTimeout(300);
+  check('groups: delete removes the card',
+    (await page.locator('#groups-box .group-card').count()) === 0);
+
   // 5. Export of the default program ("Toutes les pièces") downloads
   //    under an ASCII name — Chrome falls back to "download" for
   //    non-ASCII blob filenames.
